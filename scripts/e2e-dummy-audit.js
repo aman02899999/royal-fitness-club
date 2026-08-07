@@ -109,14 +109,22 @@ async function waitForCond(page, fn, timeoutMs, args) {
     obSelectAct(document.querySelector('.ob-act-item'));
   });
 
-  // Fetch/sync A's referral code (needed for B's referral test below)
+  // Diagnostic: confirm _obData actually holds what the wizard steps set,
+  // BEFORE generating the plan (isolates wizard-state bugs from calc bugs).
+  const obDataSnapshot = await page.evaluate(() => ({ age: _obData.age, height: _obData.height, weight: _obData.weight, goal: _obData.goal, calcGoal: _obData.calcGoal, gender: _obData.gender }));
+  record('_obData holds age/height/weight before plan generation', !!(obDataSnapshot.age && obDataSnapshot.height && obDataSnapshot.weight), JSON.stringify(obDataSnapshot));
+
+  // Complete onboarding UNINTERRUPTED — a real user never leaves the wizard
+  // mid-flow to visit another screen, so finish it fully before touching
+  // 'referrals' for A's code.
+  await page.evaluate(() => { obGoTo(5); obGoTo(6); obGeneratePlan(); });
+  const calcWait = await waitForCond(page, () => typeof lastRes !== 'undefined' && !!lastRes, 10000);
+  record('Onboarding calculation completes (polled)', calcWait.ok, JSON.stringify(calcWait));
+
+  // Fetch/sync A's referral code AFTER onboarding is fully done (needed for B's referral test below)
   const refCodeA = await page.evaluate(() => { switchScreen('referrals', null); return getRefCode(); });
   record('A has a usable referral code', !!refCodeA && refCodeA !== '—', 'code=' + refCodeA);
   await page.waitForTimeout(1500); // let syncRefCodeToFirestore land
-
-  await page.evaluate(() => { document.getElementById('ob-overlay').style.display = 'flex'; obGoTo(5); obGoTo(6); obGeneratePlan(); });
-  const calcWait = await waitForCond(page, () => typeof lastRes !== 'undefined' && !!lastRes, 10000);
-  record('Onboarding calculation completes (polled)', calcWait.ok, JSON.stringify(calcWait));
 
   const calcResult = await page.evaluate(() => ({
     hasLastRes: typeof lastRes !== 'undefined' && !!lastRes,
@@ -179,8 +187,12 @@ async function waitForCond(page, fn, timeoutMs, args) {
     document.getElementById('ob-weight').value = '70';
   });
   await page.evaluate((code) => { document.getElementById('ob-refcode').value = code; }, refCodeA);
-  await page.evaluate(() => { obStep3Next(); obSelectAct(document.querySelector('.ob-act-item')); obGoTo(5); obGoTo(6); obGeneratePlan(); });
-  await waitForCond(page, () => typeof lastRes !== 'undefined' && !!lastRes, 10000);
+  await page.evaluate(() => { obStep3Next(); obSelectAct(document.querySelector('.ob-act-item')); });
+  const obDataSnapshotB = await page.evaluate(() => ({ age: _obData.age, height: _obData.height, weight: _obData.weight, refCode: _obData.refCode }));
+  record('_obData (B) holds age/height/weight + refCode before plan generation', !!(obDataSnapshotB.age && obDataSnapshotB.height && obDataSnapshotB.weight), JSON.stringify(obDataSnapshotB));
+  await page.evaluate(() => { obGoTo(5); obGoTo(6); obGeneratePlan(); });
+  const calcWaitB = await waitForCond(page, () => typeof lastRes !== 'undefined' && !!lastRes, 10000);
+  record('Onboarding calculation completes for B (polled)', calcWaitB.ok, JSON.stringify(calcWaitB));
 
   // Poll B's cloud wallet directly (creditReferrer's Firestore batch write is async)
   const bWalletWait = await waitForCond(page, async () => {
