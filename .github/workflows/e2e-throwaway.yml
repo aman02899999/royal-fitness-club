@@ -6,6 +6,8 @@ name: E2E Dummy Account Audit (throwaway)
 # branch — never merged to main. Safe to delete after use.
 
 on:
+  push:
+    branches: [claude/e2e-audit-throwaway]
   workflow_dispatch:
 
 jobs:
