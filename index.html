@@ -16986,12 +16986,17 @@ function obStep2Next() {
   obGoTo(3);
 }
 
-// Gender radio styling
-document.querySelectorAll('input[name="ob-gender"]').forEach(function(r) {
-  r.addEventListener('change', function() {
+// Gender radio styling — delegated on document instead of binding directly
+// to the radios. The onboarding markup is parsed ~2500 lines after this
+// script runs, so a direct querySelectorAll here always found zero
+// elements and silently attached no listeners: clicking "Female" DID
+// select it (native radio behavior needs no JS), but the highlight never
+// appeared, which read to users as "Female isn't selecting."
+document.addEventListener('change', function(e) {
+  if (e.target && e.target.name === 'ob-gender') {
     document.querySelectorAll('.ob-radio').forEach(function(l) { l.classList.remove('selected'); });
-    if (r.parentElement) r.parentElement.classList.add('selected');
-  });
+    if (e.target.parentElement) e.target.parentElement.classList.add('selected');
+  }
 });
 
 function obStep3Next() {
