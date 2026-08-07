@@ -26,5 +26,5 @@ jobs:
           npm install playwright@1.48
           npx playwright install --with-deps chromium
 
-      - name: Run E2E dummy-account audit against production
-        run: node scripts/e2e-dummy-audit.js
+      - name: Probe calculate() directly with explicit error capture
+        run: node scripts/probe-calculate.js
