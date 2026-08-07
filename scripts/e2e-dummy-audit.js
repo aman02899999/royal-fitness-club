@@ -1,7 +1,7 @@
 // E2E audit against the LIVE production site, using real (throwaway) Firebase
 // Auth accounts, exercising the actual client SDK exactly as a real user's
-// browser would. Runs only via GitHub Actions workflow_dispatch (needs real
-// internet access to www.gstatic.com/firebasejs — blocked from the dev sandbox).
+// browser would. Runs only via GitHub Actions (needs real internet access to
+// www.gstatic.com/firebasejs — blocked from the dev sandbox).
 //
 // Creates two disposable accounts under the example.com TLD (IANA-reserved
 // for documentation/testing, never delivers mail), drives them through
@@ -18,6 +18,20 @@ function record(name, pass, detail) {
   console.log((pass ? '✅ PASS' : '❌ FAIL') + ' — ' + name + (detail ? ' :: ' + detail : ''));
 }
 
+// Poll a page-side condition instead of guessing a fixed sleep — resolves as
+// soon as true, and tells us definitively (via timedOut) whether something
+// never happened vs. just took a while (this app's bootstrap script is a
+// large single-file bundle; a fixed short sleep can't be trusted).
+async function waitForCond(page, fn, timeoutMs, args) {
+  const start = Date.now();
+  try {
+    await page.waitForFunction(fn, args, { timeout: timeoutMs, polling: 150 });
+    return { ok: true, ms: Date.now() - start };
+  } catch (e) {
+    return { ok: false, ms: Date.now() - start, error: e.message };
+  }
+}
+
 (async () => {
   const browser = await chromium.launch();
   const page = await (await browser.newContext()).newPage();
@@ -27,7 +41,11 @@ function record(name, pass, detail) {
 
   await page.goto(SITE, { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForFunction(() => typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0, { timeout: 30000 });
-  record('Firebase SDK loads on live site', true);
+  // Also wait for the app's OWN onAuthStateChanged listener to be registered
+  // (not just the Firebase SDK loaded) — this app is a ~700KB single-file
+  // bundle; script execution can lag behind "SDK object exists".
+  const bootReady = await waitForCond(page, () => typeof applyUser === 'function' && typeof obGoTo === 'function' && typeof creditReferrer === 'function', 15000);
+  record('App bootstrap fully executed (functions defined)', bootReady.ok, JSON.stringify(bootReady));
 
   const stamp = Date.now();
   const emailA = `rfc-qa-a-${stamp}@example.com`;
@@ -44,7 +62,9 @@ function record(name, pass, detail) {
   record('Create dummy account A', createA.ok, JSON.stringify(createA));
   if (!createA.ok) throw new Error('Cannot continue without account A: ' + createA.error);
 
-  await page.waitForTimeout(3000); // let onAuthStateChanged + Firestore auto-create settle
+  // Poll (don't sleep-and-hope) for the app's auth listener to populate `user`.
+  const waitA = await waitForCond(page, (uid) => typeof user !== 'undefined' && !!user && user.uid === uid, 20000, createA.uid);
+  record('App populates `user` after sign-up (polled, not a fixed sleep)', waitA.ok, JSON.stringify(waitA));
 
   const stateA = await page.evaluate(() => ({
     userSet: typeof user !== 'undefined' && !!user,
@@ -95,7 +115,8 @@ function record(name, pass, detail) {
   await page.waitForTimeout(1500); // let syncRefCodeToFirestore land
 
   await page.evaluate(() => { document.getElementById('ob-overlay').style.display = 'flex'; obGoTo(5); obGoTo(6); obGeneratePlan(); });
-  await page.waitForTimeout(4000); // wizard's own 3.2s loading-message delay
+  const calcWait = await waitForCond(page, () => typeof lastRes !== 'undefined' && !!lastRes, 10000);
+  record('Onboarding calculation completes (polled)', calcWait.ok, JSON.stringify(calcWait));
 
   const calcResult = await page.evaluate(() => ({
     hasLastRes: typeof lastRes !== 'undefined' && !!lastRes,
@@ -135,14 +156,16 @@ function record(name, pass, detail) {
   // ACCOUNT B — signs up using A's referral code
   // ============================================================
   await page.evaluate(async () => { await firebase.auth().signOut(); });
-  await page.waitForTimeout(500);
+  await waitForCond(page, () => typeof user === 'undefined' || user === null, 5000);
 
   const createB = await page.evaluate(async ({ email, pw }) => {
     try { const c = await firebase.auth().createUserWithEmailAndPassword(email, pw); return { ok: true, uid: c.user.uid }; }
     catch (e) { return { ok: false, error: e.message }; }
   }, { email: emailB, pw });
   record('Create dummy account B', createB.ok, JSON.stringify(createB));
-  await page.waitForTimeout(3000);
+
+  const waitB = await waitForCond(page, (uid) => typeof user !== 'undefined' && !!user && user.uid === uid, 20000, createB.uid);
+  record('App populates `user` for account B (polled)', waitB.ok, JSON.stringify(waitB));
 
   await page.evaluate(() => {
     document.getElementById('ob-overlay').style.display = 'flex'; obGoTo(1);
@@ -157,29 +180,39 @@ function record(name, pass, detail) {
   });
   await page.evaluate((code) => { document.getElementById('ob-refcode').value = code; }, refCodeA);
   await page.evaluate(() => { obStep3Next(); obSelectAct(document.querySelector('.ob-act-item')); obGoTo(5); obGoTo(6); obGeneratePlan(); });
-  await page.waitForTimeout(6000); // wizard delay + creditReferrer's Firestore round trip
+  await waitForCond(page, () => typeof lastRes !== 'undefined' && !!lastRes, 10000);
 
+  // Poll B's cloud wallet directly (creditReferrer's Firestore batch write is async)
+  const bWalletWait = await waitForCond(page, async () => {
+    try { const d = await firebase.firestore().collection('wallets').doc(user.uid).get(); return d.exists && d.data().balance === 20; }
+    catch (e) { return false; }
+  }, 12000);
   const bWallet = await page.evaluate(async () => {
     try { const d = await firebase.firestore().collection('wallets').doc(user.uid).get(); return d.exists ? d.data() : null; }
     catch (e) { return { error: e.message }; }
   });
-  record("B's cloud wallet shows exactly the +20 referral welcome bonus", !!bWallet && bWallet.balance === 20, JSON.stringify(bWallet));
+  record("B's cloud wallet shows exactly the +20 referral welcome bonus", bWalletWait.ok && bWallet && bWallet.balance === 20, JSON.stringify({ wait: bWalletWait, wallet: bWallet }));
 
   // Sign back in as A to verify the +80 landed (rules only let the owner read their own wallet)
   await page.evaluate(async () => { await firebase.auth().signOut(); });
-  await page.waitForTimeout(500);
+  await waitForCond(page, () => typeof user === 'undefined' || user === null, 5000);
   const loginA = await page.evaluate(async ({ email, pw }) => {
     try { await firebase.auth().signInWithEmailAndPassword(email, pw); return { ok: true }; }
     catch (e) { return { ok: false, error: e.message }; }
   }, { email: emailA, pw });
   record('Sign back in as A', loginA.ok, JSON.stringify(loginA));
-  await page.waitForTimeout(2500);
+  const waitLoginA = await waitForCond(page, (uid) => typeof user !== 'undefined' && !!user && user.uid === uid, 15000, createA.uid);
+  record('App re-populates `user` on returning-user login (polled)', waitLoginA.ok, JSON.stringify(waitLoginA));
 
+  const aWalletWait = await waitForCond(page, async () => {
+    try { const d = await firebase.firestore().collection('wallets').doc(user.uid).get(); return d.exists && d.data().balance === 80; }
+    catch (e) { return false; }
+  }, 8000);
   const aWallet = await page.evaluate(async () => {
     try { const d = await firebase.firestore().collection('wallets').doc(user.uid).get(); return d.exists ? d.data() : null; }
     catch (e) { return { error: e.message }; }
   });
-  record("A's cloud wallet credited exactly +80 for the referral", !!aWallet && aWallet.balance === 80, JSON.stringify(aWallet));
+  record("A's cloud wallet credited exactly +80 for the referral", aWalletWait.ok && aWallet && aWallet.balance === 80, JSON.stringify({ wait: aWalletWait, wallet: aWallet }));
 
   // ============================================================
   // CLEANUP — self-delete both throwaway accounts (no admin creds needed)
