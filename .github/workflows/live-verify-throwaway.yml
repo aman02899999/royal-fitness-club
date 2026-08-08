@@ -1,0 +1,32 @@
+name: Live production verify (throwaway)
+
+on:
+  push:
+    branches: [claude/live-verify-throwaway]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check sw.js cache version
+        run: |
+          echo "=== sw.js ==="
+          curl -sf https://royal-fitness-club-7adc1.web.app/sw.js -o sw.js
+          grep -n "const CACHE" sw.js || (echo "CACHE line not found" && exit 1)
+
+      - name: Check index.html for showOnboarding re-entrancy guard
+        run: |
+          echo "=== index.html: showOnboarding ==="
+          curl -sf https://royal-fitness-club-7adc1.web.app/index.html -o index.html
+          awk '/function showOnboarding\(\)/{p=1} p{print; c++} c>12{exit}' index.html
+
+      - name: Check index.html for gender-radio delegation fix
+        run: |
+          echo "=== index.html: gender radio delegation ==="
+          grep -n "ob-gender" index.html | head -20
+
+      - name: Check index.html for whey value fix
+        run: |
+          echo "=== index.html: whey radio lookups ==="
+          grep -n 'name="whey"' index.html
