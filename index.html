@@ -16903,6 +16903,15 @@ function checkOnboarding() {
 function showOnboarding() {
   var overlay = document.getElementById('ob-overlay');
   if (!overlay) return;
+  // checkOnboarding() re-runs 400ms after every applyUser() call (login,
+  // token refresh, reconnect) as long as the user hasn't finished onboarding
+  // yet. If the wizard is ALREADY open — the user is actively filling it
+  // in — a second call here must be a no-op: resetting _obData below would
+  // silently wipe their age/height/weight/gender back to the defaults with
+  // no error, which is exactly what caused plan generation to hang forever
+  // (obRunCalculation()'s own data guard would then fail silently on the
+  // wiped state). Only initialize fresh state when the wizard isn't yet showing.
+  if (overlay.style.display === 'flex') return;
   // Pre-fill name from user
   _obData = { goal: 'loss', actLevel: '1.55' };
   _obStep = 1;
@@ -17073,7 +17082,7 @@ function obRunCalculation() {
     if (el) { el.checked = true; var w = el.closest('.hchk'); if (w) w.classList.add('on'); }
   });
   // Set whey default
-  var wheyR = document.querySelector('input[name="whey"][value="yes"]');
+  var wheyR = document.querySelector('input[name="whey"][value="with"]'); // matches the real radio values ("with"/"without"), not the old "yes"
   if (wheyR) wheyR.checked = true;
   // Cal adjustment
   var icaladj = document.getElementById('icaladj');
@@ -17152,7 +17161,7 @@ function restoreUserPlan() {
       var el = document.getElementById('hc-' + hc);
       if (el) { el.checked = true; var w = el.closest('.hchk'); if (w) w.classList.add('on'); }
     });
-    var wheyR = document.querySelector('input[name="whey"][value="yes"]');
+    var wheyR = document.querySelector('input[name="whey"][value="with"]');
     if (wheyR) wheyR.checked = true;
     var icaladj = document.getElementById('icaladj');
     if (icaladj) icaladj.value = goalVal === 'loss' ? 500 : goalVal === 'gain' ? 350 : 0;
