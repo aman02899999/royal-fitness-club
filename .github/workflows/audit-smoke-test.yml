@@ -1,0 +1,21 @@
+name: Audit fix smoke test (throwaway)
+
+on:
+  push:
+    branches: [claude/audit-smoke-test-throwaway]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Playwright
+        run: |
+          npm install playwright
+          npx playwright install --with-deps chromium
+      - name: Run smoke test against production
+        run: node scripts/audit-smoke-test.js
