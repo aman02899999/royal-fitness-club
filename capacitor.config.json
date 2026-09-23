@@ -10,7 +10,8 @@
   "android": {
     "allowMixedContent": false,
     "backgroundColor": "#FAF8F5",
-    "minWebViewVersion": 60
+    "minWebViewVersion": 60,
+    "appendUserAgent": "RFCAndroidApp"
   },
   "plugins": {
     "SplashScreen": {
@@ -24,6 +25,12 @@
       "spinnerColor": "#7C3AED",
       "splashFullScreen": true,
       "splashImmersive": true
+    },
+    "FirebaseAuthentication": {
+      "skipNativeAuth": false,
+      "providers": [
+        "google.com"
+      ]
     }
   }
 }

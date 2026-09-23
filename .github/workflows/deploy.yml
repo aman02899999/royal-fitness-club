@@ -16,7 +16,7 @@ jobs:
       - name: Setup Node 18
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '20'
           cache: 'npm'
           cache-dependency-path: functions/package-lock.json
 
@@ -51,6 +51,18 @@ jobs:
       - name: Verify credentials
         run: firebase projects:list
 
+      # The APK is served from our own hosting (/royal-fitness-club.apk) so the
+      # GitHub repo can stay private. Pull the latest build from the release so
+      # this full-site deploy keeps it published.
+      - name: Fetch latest Android APK from release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download android-latest -p royal-fitness-club.apk -O royal-fitness-club.apk --repo ${{ github.repository }} && \
+            echo "APK fetched: $(du -sh royal-fitness-club.apk | cut -f1)" || \
+            echo "::warning::No android-latest release asset found — site deploys without the APK"
+
       - name: Deploy Hosting
         run: firebase deploy --only hosting --project royal-fitness-club-7adc1
 
@@ -68,4 +80,8 @@ jobs:
       # Upgrade at: Firebase Console > Spark → Blaze
       - name: Deploy Functions (requires Blaze plan)
         continue-on-error: true
-        run: firebase deploy --only functions --project royal-fitness-club-7adc1
+        run: |
+          if ! firebase deploy --only functions --force --project royal-fitness-club-7adc1; then
+            echo "::warning title=Cloud Functions NOT deployed::Payment verification, Razorpay webhook, and subscription-expiry sweep are INACTIVE. Most common fix: grant the CI service account the 'Service Account User' role on royal-fitness-club-7adc1@appspot.gserviceaccount.com at https://console.cloud.google.com/iam-admin/iam?project=royal-fitness-club-7adc1 - also ensure the Blaze plan is enabled and the RAZORPAY_* secrets are set (firebase functions:secrets:set)."
+            exit 1
+          fi

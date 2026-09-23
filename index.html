@@ -172,9 +172,9 @@
 window.dataLayer=window.dataLayer||[];
 function gtag(){dataLayer.push(arguments);}
 (function(){
-  var GTM='GTM-XXXXXXXX';        // ← your Google Tag Manager container ID
-  var GA4='G-XXXXXXXXXX';        // ← your GA4 Measurement ID
-  var FBP='YOUR_PIXEL_ID';       // ← your Meta (Facebook) Pixel ID
+  var GTM='GTM-XXXXXXXX';        // ← your Google Tag Manager container ID (optional)
+  var GA4='G-T2XRQFKLRE';        // ← GA4 Measurement ID (from this project's Firebase config)
+  var FBP='YOUR_PIXEL_ID';       // ← your Meta (Facebook) Pixel ID (optional)
   var real=function(v){ return v && !/X{4}|YOUR_/.test(v); };
   if(real(GTM)){
     (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer',GTM);
@@ -218,6 +218,7 @@ window._trackEvent=function(action,category,label,value){
 })();
 </script>
 <style>
+:root{--rfc-sat:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));--rfc-sab:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px));}
 :root{--red:#7C3AED;--orange:#8B5CF6;--gold:#5B21B6;--green:#059669;--blue:#3B82F6;--dark:#F5F3FF;--card:#FFFFFF;--card2:#F3F0FF;--border:rgba(109,40,217,.15);--muted:#475569;--text:#0F0A1A;--violet:#7C3AED;--violet-dark:#5B21B6;--violet-light:#8B5CF6;--violet-pale:#EDE9FE;
   /* Gradients */
   --pro:linear-gradient(135deg,#7C3AED,#5B21B6);
@@ -710,7 +711,7 @@ body::after{content:'';position:fixed;top:-100px;right:200px;width:400px;height:
 #ptcl{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;}
 .pt{position:absolute;border-radius:50%;animation:pfloat linear infinite;opacity:0;}
 @keyframes pfloat{0%{transform:translateY(100vh);opacity:0;}10%{opacity:.8;}90%{opacity:.4;}100%{transform:translateY(-5vh);opacity:0;}}
-nav{position:fixed;top:0;left:0;right:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;padding:0 28px;padding-top:env(safe-area-inset-top,0px);height:calc(54px + env(safe-area-inset-top,0px));background:rgba(250,248,245,.97);border-bottom:1px solid rgba(109,40,217,.12);backdrop-filter:blur(24px);box-shadow:0 1px 30px rgba(124,58,237,.07),0 1px 0 rgba(124,58,237,.05);}
+nav{position:fixed;top:0;left:0;right:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;padding:0 28px;padding-top:var(--rfc-sat);height:calc(54px + var(--rfc-sat));background:rgba(250,248,245,.97);border-bottom:1px solid rgba(109,40,217,.12);backdrop-filter:blur(24px);box-shadow:0 1px 30px rgba(124,58,237,.07),0 1px 0 rgba(124,58,237,.05);}
 .nlogo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:3px;background:var(--fire);-webkit-background-clip:text;-webkit-text-fill-color:transparent;cursor:pointer;}
 .nlinks{display:flex;gap:22px;align-items:center;}
 .nlinks a{font-family:'Barlow Condensed',sans-serif;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);text-decoration:none;transition:color .2s;}
@@ -1490,7 +1491,7 @@ section::before{content:'';position:absolute;inset:0;background:linear-gradient(
   box-shadow:4px 0 40px rgba(124,58,237,.08);
 }
 #rfc-sidebar.sb-collapsed{transform:translateX(-240px);}
-.sb-brand{padding:20px 18px 16px;padding-top:calc(20px + env(safe-area-inset-top,0px));border-bottom:1px solid rgba(109,40,217,.12);flex-shrink:0;}
+.sb-brand{padding:20px 18px 16px;padding-top:calc(20px + var(--rfc-sat));border-bottom:1px solid rgba(109,40,217,.12);flex-shrink:0;}
 .sb-logo-row{display:flex;align-items:center;gap:10px;}
 .sb-logo-mark{width:36px;height:36px;border-radius:4px;background:var(--red);display:flex;align-items:center;justify-content:center;font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:#fff;flex-shrink:0;}
 .sb-logo-text{font-family:'Playfair Display',serif;font-size:15px;font-weight:700;letter-spacing:0.5px;color:var(--text);}
@@ -1533,9 +1534,13 @@ section::before{content:'';position:absolute;inset:0;background:linear-gradient(
 .android-dl-sub{font-size:12px;color:var(--muted);margin-top:2px;}
 .android-dl-btn{flex-shrink:0;background:#22c55e;color:#000;border:none;border-radius:8px;padding:10px 16px;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:1px;cursor:pointer;white-space:nowrap;}
 /* Collapsed toggle button */
-#sb-toggle{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:252px;z-index:1100;background:var(--card);border:1px solid var(--border);border-radius:4px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;transition:left .28s cubic-bezier(.4,0,.2,1);color:var(--muted);}
+#sb-toggle{position:fixed;top:calc(14px + var(--rfc-sat));left:252px;z-index:1100;background:var(--card);border:1px solid var(--border);border-radius:4px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;transition:left .28s cubic-bezier(.4,0,.2,1);color:var(--muted);}
 #sb-toggle:hover{color:var(--text);border-color:var(--red);}
 #sb-toggle.collapsed{left:10px;}
+/* On desktop the sidebar is permanent (always visible, content shifted right),
+   so the collapse toggle is redundant and just looks like a stray second menu —
+   hide it. On mobile (≤900px) it stays as the only way to open the nav drawer. */
+@media(min-width:901px){#sb-toggle{display:none!important;}}
 /* Overlay for mobile */
 #rfc-sb-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:490;}
 #rfc-sb-overlay.show{display:block;}
@@ -1638,8 +1643,8 @@ body.sb-open > *:not(#rfc-sidebar):not(#sb-toggle):not(#rfc-sb-overlay){
 /* Sections shown as SaaS screens: reduce nav-era top padding */
 body.sb-open section.sb-active-screen{padding-top:24px!important;}
 /* First visible section / dashboard clears the fixed 54px top header */
-body.sb-open .sb-screen-first{padding-top:calc(54px + env(safe-area-inset-top,0px))!important;}
-body.sb-open #screen-dashboard .dash-wrap{padding-top:calc(78px + env(safe-area-inset-top,0px));}
+body.sb-open .sb-screen-first{padding-top:calc(54px + var(--rfc-sat))!important;}
+body.sb-open #screen-dashboard .dash-wrap{padding-top:calc(78px + var(--rfc-sat));}
 
 /* Injected screen title bar */
 .sb-page-hdr{
@@ -2217,7 +2222,7 @@ body{font-size:16px;}
 @media(max-width:768px){
   /* Nav */
   .hamburger{display:flex;}
-  .nlinks{display:none;position:fixed;top:calc(54px + env(safe-area-inset-top,0px));left:0;right:0;background:rgba(250,248,245,.98);border-bottom:1px solid var(--border);backdrop-filter:blur(20px);flex-direction:column;padding:16px 20px 20px;gap:0;z-index:999;}
+  .nlinks{display:none;position:fixed;top:calc(54px + var(--rfc-sat));left:0;right:0;background:rgba(250,248,245,.98);border-bottom:1px solid var(--border);backdrop-filter:blur(20px);flex-direction:column;padding:16px 20px 20px;gap:0;z-index:999;}
   .nlinks.open{display:flex;}
   .nlinks a{padding:13px 0;border-bottom:1px solid var(--border);font-size:14px;letter-spacing:2px;color:#0F0A1A;display:block;}
   .nlinks a:last-of-type{border-bottom:none;}
@@ -3293,7 +3298,7 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
   display:none;position:fixed;bottom:0;left:0;right:0;z-index:600;
   background:rgba(250,248,245,.98);
   border-top:1px solid rgba(109,40,217,.12);
-  padding-bottom:env(safe-area-inset-bottom,0px);
+  padding-bottom:var(--rfc-sab);
   backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
 }
 #mob-btm-nav .mbn-grid{display:grid;grid-template-columns:repeat(6,1fr);}
@@ -3317,14 +3322,14 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
   #mob-btm-nav{display:block;}
 
   /* Body padding so content isn't hidden under bottom nav */
-  body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px));}
+  body{padding-bottom:calc(64px + var(--rfc-sab));}
 
   /* Sidebar on mobile = full overlay, no content shift */
   body.sb-open>*:not(#rfc-sidebar):not(#sb-toggle):not(#rfc-sb-overlay){margin-left:0!important;}
 
   /* Bigger, more prominent hamburger */
   #sb-toggle{
-    top:10px;left:10px;width:40px;height:40px;font-size:17px;
+    top:calc(10px + var(--rfc-sat));left:10px;width:40px;height:40px;font-size:17px;
     background:rgba(15,15,28,.9);border-color:rgba(255,255,255,.12);border-radius:9px;
     box-shadow:0 2px 12px rgba(0,0,0,.5);
   }
@@ -3334,15 +3339,15 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
   /* All screen wrappers — tight padding */
   .sc-wrap{padding:12px 14px 12px!important;}
   .dash-wrap{padding:12px 14px 12px!important;}
-  body.sb-open #screen-dashboard .dash-wrap{padding-top:calc(72px + env(safe-area-inset-top,0px))!important;}
-  body.sb-open section.sb-active-screen{padding-top:calc(56px + env(safe-area-inset-top,0px))!important;}
-  body.sb-open .sb-screen-first{padding-top:calc(56px + env(safe-area-inset-top,0px))!important;}
+  body.sb-open #screen-dashboard .dash-wrap{padding-top:calc(72px + var(--rfc-sat))!important;}
+  body.sb-open section.sb-active-screen{padding-top:calc(56px + var(--rfc-sat))!important;}
+  body.sb-open .sb-screen-first{padding-top:calc(56px + var(--rfc-sat))!important;}
 
   /* Inline section padding overrides (many sections use style="padding:60px 20px") */
   section[style*="padding:60px"],section[style*="padding: 60px"]{padding:28px 16px!important;}
 
   /* Page header bar */
-  .sb-page-hdr{padding:10px 14px;top:calc(50px + env(safe-area-inset-top,0px));}
+  .sb-page-hdr{padding:10px 14px;top:calc(50px + var(--rfc-sat));}
   .sb-page-hdr-title{font-size:17px;}
   .sb-page-hdr-sub{font-size:10px;}
 
@@ -3517,11 +3522,11 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
   #ntimer{font-size:11px!important;}
 
   /* Top nav height reduce — more content space */
-  nav{height:calc(48px + env(safe-area-inset-top,0px))!important;}
-  body.sb-open section.sb-active-screen{padding-top:calc(48px + env(safe-area-inset-top,0px))!important;}
-  body.sb-open .sb-screen-first{padding-top:calc(48px + env(safe-area-inset-top,0px))!important;}
-  body.sb-open #screen-dashboard .dash-wrap{padding-top:calc(60px + env(safe-area-inset-top,0px))!important;}
-  .sb-page-hdr{top:calc(48px + env(safe-area-inset-top,0px))!important;}
+  nav{height:calc(48px + var(--rfc-sat))!important;}
+  body.sb-open section.sb-active-screen{padding-top:calc(48px + var(--rfc-sat))!important;}
+  body.sb-open .sb-screen-first{padding-top:calc(48px + var(--rfc-sat))!important;}
+  body.sb-open #screen-dashboard .dash-wrap{padding-top:calc(60px + var(--rfc-sat))!important;}
+  .sb-page-hdr{top:calc(48px + var(--rfc-sat))!important;}
 
   /* Workout check-in button — full width on mobile */
   .ch-join-btn,.bfire[style*="width:100%"]{padding:13px 20px!important;}
@@ -3670,7 +3675,14 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
   try{
     firebase.initializeApp({
       apiKey:"AIzaSyD6AQun59-EJCgA7qzxMxBJj9BmKsWZrPw",
-      authDomain:"royal-fitness-club-7adc1.firebaseapp.com",
+      // authDomain is the app's OWN hosting origin (…web.app), NOT the default
+      // …firebaseapp.com. The app is served from web.app, so a firebaseapp.com
+      // authDomain made the Google sign-in handshake CROSS-ORIGIN — modern
+      // browsers block that session handoff via third-party-storage
+      // partitioning, so the account got created but the app never received the
+      // login. Firebase Hosting serves the /__/auth/ handler on web.app too, so
+      // pointing authDomain here makes the whole flow same-origin and reliable.
+      authDomain:"royal-fitness-club-7adc1.web.app",
       projectId:"royal-fitness-club-7adc1",
       storageBucket:"royal-fitness-club-7adc1.firebasestorage.app",
       messagingSenderId:"116269953135",
@@ -3885,7 +3897,7 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
       </div>
       <button class="sb-sign-out" onclick="logout()">Sign Out</button>
     </div>
-    <a href="https://github.com/aman02899999/royal-fitness-club/releases/download/android-latest/royal-fitness-club.apk" class="sb-apk-btn" download onclick="trackApkDownload(event)">
+    <a href="/royal-fitness-club.apk" class="sb-apk-btn" download onclick="trackApkDownload(event)">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.523 2H6.477A2.477 2.477 0 0 0 4 4.477v15.046A2.477 2.477 0 0 0 6.477 22h11.046A2.477 2.477 0 0 0 20 19.523V4.477A2.477 2.477 0 0 0 17.523 2zM12 17.5a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11zm0-2a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm3.5-9.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>
       📱 Download Android App
     </a>
@@ -4780,7 +4792,7 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
           </div>
         </div>
         <div style="font-size:11px;color:var(--muted);background:rgba(124,58,237,.04);border-radius:6px;padding:8px 12px;margin-bottom:12px;line-height:1.7;">
-          💡 Share your code · Earn <strong style="color:#ffd000;">₹100</strong> per signup · Min ₹500 to redeem via UPI
+          💡 Share your code · Earn <strong style="color:#ffd000;">₹80</strong> per signup · Min ₹500 to redeem via UPI
         </div>
         <!-- Wallet share link -->
         <button class="bsm" style="width:100%;margin-bottom:12px;background:#25D366;color:#fff;border-color:#1da851;" onclick="shareReferralWhatsApp()">📲 Share on WhatsApp</button>
@@ -6848,7 +6860,7 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
           <span style="font-size:12px;color:var(--muted);">📍 Royal Fitness Club, India</span>
           <span style="font-size:12px;color:var(--muted);">🕐 Mon–Sat: 6am – 10pm</span>
         </div>
-        <a href="https://github.com/aman02899999/royal-fitness-club/releases/download/android-latest/royal-fitness-club.apk" download="royal-fitness-club.apk" onclick="trackApkDownload(event)" style="display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,rgba(34,197,94,.15),rgba(34,197,94,.08));border:1px solid rgba(34,197,94,.3);color:#22c55e;text-decoration:none;border-radius:8px;padding:10px 16px;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px;transition:all .2s;" onmouseover="this.style.borderColor='#22c55e'" onmouseout="this.style.borderColor='rgba(34,197,94,.3)'">🤖 Download Android APK</a>
+        <a href="/royal-fitness-club.apk" download="royal-fitness-club.apk" onclick="trackApkDownload(event)" style="display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,rgba(34,197,94,.15),rgba(34,197,94,.08));border:1px solid rgba(34,197,94,.3);color:#22c55e;text-decoration:none;border-radius:8px;padding:10px 16px;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px;transition:all .2s;" onmouseover="this.style.borderColor='#22c55e'" onmouseout="this.style.borderColor='rgba(34,197,94,.3)'">🤖 Download Android APK</a>
         <button id="pwa-install-btn" onclick="triggerPWAInstall()" style="display:none;background:linear-gradient(135deg,var(--red),#ff4444);color:#fff;border:none;border-radius:8px;padding:10px 16px;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;width:100%;">📲 Install App on Phone</button>
       </div>
     </div>
@@ -6869,7 +6881,7 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
       <div style="font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:2px;color:#22c55e;margin-bottom:4px;">Android App</div>
       <div style="font-family:'Barlow Condensed',sans-serif;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:20px;">Royal Fitness Club for Android</div>
 
-      <a id="apk-download-link" href="https://github.com/aman02899999/royal-fitness-club/releases/download/android-latest/royal-fitness-club.apk" download="royal-fitness-club.apk" onclick="trackApkDownload(event)" style="display:inline-flex;align-items:center;gap:10px;background:#22c55e;color:#000;text-decoration:none;border-radius:10px;padding:14px 28px;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;margin-bottom:20px;transition:all .2s;" onmouseover="this.style.background='#16a34a'" onmouseout="this.style.background='#22c55e'">
+      <a id="apk-download-link" href="/royal-fitness-club.apk" download="royal-fitness-club.apk" onclick="trackApkDownload(event)" style="display:inline-flex;align-items:center;gap:10px;background:#22c55e;color:#000;text-decoration:none;border-radius:10px;padding:14px 28px;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;margin-bottom:20px;transition:all .2s;" onmouseover="this.style.background='#16a34a'" onmouseout="this.style.background='#22c55e'">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16.59 9H15V4c0-.55-.45-1-1-1h-4c-.55 0-1 .45-1 1v5H7.41c-.89 0-1.34 1.08-.71 1.71l4.59 4.59c.39.39 1.02.39 1.41 0l4.59-4.59c.63-.63.19-1.71-.7-1.71zM5 19c0 .55.45 1 1 1h12c.55 0 1-.45 1-1s-.45-1-1-1H6c-.55 0-1 .45-1 1z"/></svg>
         ⬇ Download APK (~20MB)
       </a>
@@ -6975,8 +6987,13 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
     </ul>
     <div class="probig"><span class="px-pro">₹499</span><small>/month</small></div>
     <p style="color:var(--muted);font-size:10px;margin-bottom:3px;">🔥 Offer expires in <span id="pmodtime">--:--:--</span></p>
-    <p style="color:#5e5e5e;font-size:10px;margin-bottom:4px;">Instant access · Cancel anytime</p>
-    <button class="bpro" onclick="activatePro()">SUBSCRIBE NOW — ₹499/MO 👑</button>
+    <p style="color:#5e5e5e;font-size:10px;margin-bottom:8px;">Instant access · Longer plans save more</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+      <button class="bpro" style="margin:0;padding:12px 8px;font-size:13px;" onclick="activatePro(1)">1 MONTH<br><span style="font-size:15px;">₹499</span></button>
+      <button class="bpro" style="margin:0;padding:12px 8px;font-size:13px;" onclick="activatePro(3)">3 MONTHS<br><span style="font-size:15px;">₹1,299</span> <span style="font-size:9px;color:#bbf7d0;">SAVE 13%</span></button>
+      <button class="bpro" style="margin:0;padding:12px 8px;font-size:13px;" onclick="activatePro(6)">6 MONTHS<br><span style="font-size:15px;">₹2,399</span> <span style="font-size:9px;color:#bbf7d0;">SAVE 20%</span></button>
+      <button class="bpro" style="margin:0;padding:12px 8px;font-size:13px;border:2px solid var(--gold);" onclick="activatePro(12)">1 YEAR 👑<br><span style="font-size:15px;">₹3,999</span> <span style="font-size:9px;color:#bbf7d0;">SAVE 33%</span></button>
+    </div>
     <div style="text-align:center;font-size:10px;color:rgba(255,255,255,.3);margin-top:6px;">UPI · PhonePe · GPay · Card · Net Banking via Razorpay</div>
   </div>
 </div>
@@ -7126,17 +7143,47 @@ function initUser(){
     // No auto-popup — user can browse freely; login triggered by tool use
     return;
   }
-  // Handle redirect sign-in result (fallback from signInWithRedirect)
+  // Handle redirect sign-in result (primary Google flow returns here)
   firebase.auth().getRedirectResult().then(function(result){
     if(result&&result.user){
-      // Success via redirect — onAuthStateChanged will fire and call applyUser()
+      // Success via redirect — onAuthStateChanged will fire and call applyUser().
+      // Clear the pending-signin flag NOW so the safety-net timer below can't
+      // fire while the (possibly slow) Firestore profile load finishes.
+      try{ sessionStorage.removeItem('rfc_goto_dash'); }catch(_){}
       toast('Welcome to Royal Fitness Club! 🎉','green');
     }
   }).catch(function(err){
-    if(err.code&&err.code!=='auth/no-auth-event'){
+    // Only surface an error if the user is genuinely NOT signed in. A benign/
+    // transient getRedirectResult rejection must never show "try again" when the
+    // login actually succeeded (onAuthStateChanged already has the user).
+    if(err.code&&err.code!=='auth/no-auth-event'&&!firebase.auth().currentUser){
       toast(err.message||'Google sign-in failed. Try again.','gold');
     }
   });
+  // Safety net: if a sign-in was attempted (flag set right before the redirect/
+  // popup) but no session came back — e.g. the browser blocked the cross-origin
+  // auth handoff — the account may already exist server-side while the app is
+  // still on the login screen. Tell the user clearly instead of leaving them
+  // confused, so they know their account is ready and can just sign in.
+  try{
+    if(sessionStorage.getItem('rfc_goto_dash')){
+      setTimeout(function(){
+        // Fire ONLY if truly not signed in — check both the app's `user` and
+        // Firebase's own currentUser so a slow-but-successful login never
+        // triggers this notice.
+        var signedIn = user || (typeof firebase!=='undefined' && firebase.auth && firebase.auth().currentUser);
+        if(!signedIn && sessionStorage.getItem('rfc_goto_dash')){
+          sessionStorage.removeItem('rfc_goto_dash');
+          showAccountReadyModal();
+        }else{
+          try{ sessionStorage.removeItem('rfc_goto_dash'); }catch(_){}
+        }
+      }, 3500);
+    }
+  }catch(_){}
+  // Persist the session across reloads/tabs (default on web, set explicitly so a
+  // popup sign-in reliably survives the return to the app).
+  try{ firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function(){}); }catch(_){}
   firebase.auth().onAuthStateChanged(async function(fbUser){
     if(fbUser){
       // Admin bypass — always grant full access without gym-membership gate
@@ -7169,7 +7216,13 @@ function initUser(){
           const _threeMonthsAgo=new Date();_threeMonthsAgo.setMonth(_threeMonthsAgo.getMonth()-3);
           const _hasThreeMonths=!gymExpired&&d.gymMember===true&&_memberStart&&_memberStart<=_threeMonthsAgo;
           isPro=_hasThreeMonths||effectivePlan==='royal_pro'||effectivePlan==='royal_elite';
-          user={uid:fbUser.uid,name:d.name||fbUser.displayName||fbUser.email.split('@')[0],email:d.email||fbUser.email,phone:d.phone||'',role:d.role||'member',plan:effectivePlan,gymMember:d.gymMember===true,userType:d.gymMember?'member':'outsider',joinDate:d.joinDate||null,membershipExpiry:gymExpiry?.toISOString()||null,memberCode:d.memberCode||null,since:d.createdAt?.toDate?.()?.toISOString()||new Date().toISOString(),last:new Date().toISOString()};
+          const _createdMs=d.createdAt?.toDate?.()?.getTime()||null;
+          user={uid:fbUser.uid,name:d.name||fbUser.displayName||fbUser.email.split('@')[0],email:d.email||fbUser.email,phone:d.phone||'',role:d.role||'member',plan:effectivePlan,gymMember:d.gymMember===true,userType:d.gymMember?'member':'outsider',joinDate:d.joinDate||null,membershipExpiry:gymExpiry?.toISOString()||null,memberCode:d.memberCode||null,since:d.createdAt?.toDate?.()?.toISOString()||new Date().toISOString(),last:new Date().toISOString(),
+            // 1-month free trial for non-gym (digital) members, anchored to the
+            // server-side createdAt (rules make it immutable). Gym members and
+            // paid plans are not trial-limited.
+            trialEnd:(d.gymMember!==true&&_createdMs)?new Date(_createdMs+30*86400000).toISOString():null,
+            planExpiry:d.expiryDate?.toDate?.()?.toISOString()||null};
         }else{
           // No Firestore doc — auto-create outsider (digital member) account
           const _displayName=fbUser.displayName||fbUser.email.split('@')[0];
@@ -7180,7 +7233,7 @@ function initUser(){
             createdAt:firebase.firestore.FieldValue.serverTimestamp(),
             lastLogin:firebase.firestore.FieldValue.serverTimestamp()
           });
-          user={uid:fbUser.uid,name:_displayName,email:fbUser.email,phone:'',role:'member',plan:'free',gymMember:false,userType:'outsider',joinDate:null,membershipExpiry:null,memberCode:null,since:new Date().toISOString(),last:new Date().toISOString()};
+          user={uid:fbUser.uid,name:_displayName,email:fbUser.email,phone:'',role:'member',plan:'free',gymMember:false,userType:'outsider',joinDate:null,membershipExpiry:null,memberCode:null,since:new Date().toISOString(),last:new Date().toISOString(),trialEnd:new Date(Date.now()+30*86400000).toISOString(),planExpiry:null};
           isPro=false;
           localStorage.setItem('bm_user',JSON.stringify(user));
           localStorage.setItem('bm_pro','false');
@@ -7207,8 +7260,30 @@ function initUser(){
             renderCourses();
           }).catch(()=>{});
       }catch(err){
-        console.error('Auth state error:',err);
-        setTimeout(forceLogin,1600);
+        // Firestore unavailable (rules deny / DB not provisioned / network) must
+        // NOT bounce a successfully-authenticated user back to the login screen.
+        // Sign-in already succeeded — log them in from the Firebase Auth object
+        // with a minimal free profile, then retry the cloud profile in the
+        // background. (Previously this called forceLogin(), which silently
+        // re-showed the login modal with no error — the "popup works but the
+        // page still asks me to log in, no message" bug.)
+        console.error('Auth profile load failed — using auth-only fallback:',err);
+        const _dn=fbUser.displayName||(fbUser.email?fbUser.email.split('@')[0]:'Member');
+        user={uid:fbUser.uid,name:_dn,email:fbUser.email||'',phone:'',role:fbUser.email===ADMIN_EMAIL?'admin':'member',plan:'free',gymMember:false,userType:'outsider',joinDate:null,membershipExpiry:null,memberCode:null,since:new Date().toISOString(),last:new Date().toISOString()};
+        isPro=fbUser.email===ADMIN_EMAIL;
+        try{localStorage.setItem('bm_user',JSON.stringify(user));localStorage.setItem('bm_pro',isPro?'true':'false');}catch(_){}
+        applyUser();
+        if(user.role==='admin')showAdminLink();
+        initPDFStore();
+        // Best-effort background retry so the profile lands once Firestore recovers
+        setTimeout(function(){
+          try{
+            firebase.firestore().collection('users').doc(fbUser.uid).set({
+              name:_dn,email:fbUser.email||'',role:user.role,gymMember:false,userType:'outsider',
+              status:'active',plan:'free',lastLogin:firebase.firestore.FieldValue.serverTimestamp()
+            },{merge:true}).catch(function(){});
+          }catch(_){}
+        },4000);
       }
     }else{
       const hadUser=!!user;
@@ -7220,8 +7295,66 @@ function initUser(){
   });
 }
 
-function forceLogin(){document.body.style.overflow='hidden';openModal('loginmodal');}
+function forceLogin(){
+  document.body.style.overflow='hidden';
+  openModal('loginmodal');
+  // In the Android app WITHOUT the native auth plugin (old APK builds), hide
+  // the GOOGLE tab (WebView OAuth can't work) and hint members who signed up
+  // with Google. New builds have the native plugin — GOOGLE tab stays.
+  try{
+    if(isNativeApp()&&!nativeGoogleAvailable()){
+      const gt=$('tab-google');if(gt)gt.style.display='none';
+      const gp=$('auth-google-panel');if(gp&&gp.style.display!=='none'){gp.style.display='none';switchAuthTab('login');}
+      const lw=document.querySelector('#auth-login-panel .mwarn');
+      if(lw)lw.innerHTML='⚡ Sign in with your email &amp; password.';
+      const lp=$('auth-login-panel');
+      if(lp&&!document.getElementById('rfc-native-note')){
+        const n=document.createElement('div');
+        n.id='rfc-native-note';
+        n.style.cssText='margin-top:10px;padding:10px 12px;background:rgba(124,58,237,.06);border:1px solid rgba(109,40,217,.15);border-radius:8px;font-size:11.5px;color:var(--muted);line-height:1.6;';
+        n.innerHTML='📱 <strong style="color:var(--text);">Using the app?</strong> Update to the latest APK to get Google sign-in, or sign in with email &amp; password. Joined with <strong>Google</strong>? Tap "Forgot password?" once to set a password — it\'s the same account.';
+        lp.appendChild(n);
+      }
+    }
+  }catch(_){}
+}
 function closeLoginModal(){document.body.style.overflow='';closeModal('loginmodal');}
+
+// Centered, persistent notice shown only if a sign-in attempt could not
+// establish a session in this browser. Stays on screen until the user taps
+// "Try Again" (re-runs the sign-in) or closes it — no auto-dismiss — so it's
+// easy to read. Wording works for Google and email sign-ins alike.
+function showAccountReadyModal(){
+  if(document.getElementById('rfc-acct-ready')) return;
+  const ov=document.createElement('div');
+  ov.id='rfc-acct-ready';
+  ov.setAttribute('role','dialog');
+  ov.setAttribute('aria-modal','true');
+  ov.style.cssText='position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(6,4,16,.82);backdrop-filter:blur(4px);';
+  const card=document.createElement('div');
+  card.style.cssText='max-width:400px;width:100%;background:linear-gradient(160deg,#1b1030,#120a22);border:1px solid rgba(139,92,246,.45);border-radius:20px;padding:30px 26px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.6);color:#fff;font-family:inherit;';
+  const h=document.createElement('div');
+  h.style.cssText='font-size:44px;line-height:1;margin-bottom:12px;';
+  h.textContent='✅';
+  const t=document.createElement('div');
+  t.style.cssText='font-size:20px;font-weight:800;margin-bottom:10px;';
+  t.textContent='Your account is ready!';
+  const p=document.createElement('div');
+  p.style.cssText='font-size:14.5px;line-height:1.55;color:#d6cbf0;margin-bottom:22px;';
+  p.textContent='Your sign-in didn’t complete on this browser. Tap “Try Again” to sign in — you should go straight into your dashboard. If it still doesn’t, please try Chrome or turn off any private/incognito mode.';
+  const btn=document.createElement('button');
+  btn.style.cssText='width:100%;padding:14px;border:none;border-radius:12px;font-size:15px;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1a0f00;margin-bottom:10px;';
+  btn.textContent='🔄 Try Again';
+  btn.onclick=function(){ ov.remove(); document.body.style.overflow=''; if(typeof switchAuthTab==='function') switchAuthTab('google'); forceLogin(); };
+  const close=document.createElement('button');
+  close.style.cssText='width:100%;padding:11px;border:1px solid rgba(255,255,255,.18);border-radius:12px;font-size:13.5px;font-weight:700;cursor:pointer;background:transparent;color:#bcaee0;';
+  close.textContent='Close';
+  close.onclick=function(){ ov.remove(); document.body.style.overflow=''; };
+  card.appendChild(h);card.appendChild(t);card.appendChild(p);card.appendChild(btn);card.appendChild(close);
+  ov.appendChild(card);
+  document.body.appendChild(ov);
+  document.body.style.overflow='hidden';
+}
 
 function showMembershipGate(type,expDate){
   const gate=$('gym-gate');
@@ -7266,6 +7399,20 @@ function applyUser(){
       setTimeout(function(){ try{ if(typeof switchScreen==='function') switchScreen('dashboard', document.querySelector('[data-screen=dashboard]')); }catch(e){} }, 150);
     }
   }catch(e){}
+  // Free-trial countdown: digital (non-gym) free users see a once-a-day
+  // reminder during the last 7 days of their 1-month trial.
+  try{
+    if(user.trialEnd && user.gymMember!==true && !isPro){
+      const _tl=Math.ceil((new Date(user.trialEnd).getTime()-Date.now())/86400000);
+      if(_tl>0 && _tl<=7){
+        const _tk='rfc_trial_nudge_'+user.uid;
+        if(localStorage.getItem(_tk)!==new Date().toDateString()){
+          localStorage.setItem(_tk,new Date().toDateString());
+          setTimeout(()=>toast('⏳ '+_tl+' day'+(_tl===1?'':'s')+' left in your free trial. Upgrade to Royal Pro to keep full access!','gold'),2600);
+        }
+      }
+    }
+  }catch(_){}
   $('upill').classList.add('on');
   $('uname').textContent=user.name||user.email;
   $('navlbtn').style.display='none';
@@ -7412,9 +7559,48 @@ async function loginWithFirebase(){
 function loginUser(){loginWithFirebase();}
 
 // ── GOOGLE SIGN-IN (outsiders / digital members) ──
+// In the Android app, Google sign-in runs through the native
+// @capacitor-firebase/authentication plugin (Credential Manager account
+// picker) and the resulting ID token is bridged into the web Firebase SDK.
+// Browser/web keeps the redirect flow.
+function nativeGoogleAvailable(){
+  try{return !!(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.FirebaseAuthentication);}catch(_){return false;}
+}
+async function signInWithGoogleNative(){
+  const btn=document.querySelector('.google-signin-btn');
+  const _btnHTML=btn?btn.innerHTML:'';
+  if(btn){btn.disabled=true;btn.textContent='Opening Google…';}
+  try{
+    sessionStorage.setItem('rfc_goto_dash','1');
+    const result=await window.Capacitor.Plugins.FirebaseAuthentication.signInWithGoogle();
+    const idToken=result&&result.credential&&result.credential.idToken;
+    if(!idToken)throw new Error('No ID token from native sign-in');
+    const cred=firebase.auth.GoogleAuthProvider.credential(idToken,result.credential.accessToken||null);
+    await firebase.auth().signInWithCredential(cred);
+    // onAuthStateChanged → applyUser() takes it from here (modal close + dashboard)
+  }catch(err){
+    sessionStorage.removeItem('rfc_goto_dash');
+    const m=(err&&(err.message||err.code)||'')+'';
+    if(/cancel|dismiss|13:|16:/i.test(m)){/* user closed the picker — stay quiet */}
+    else{
+      console.error('[native google]',err);
+      switchAuthTab('login');
+      toast('Google sign-in isn\'t available in the app right now. Sign in with email & password — joined with Google? Tap "Forgot password?" once to set one.','gold');
+    }
+  }finally{
+    if(btn){btn.disabled=false;btn.innerHTML=_btnHTML||'Sign in with Google';}
+  }
+}
 var _googleSignInBusy = false;
 async function signInWithGoogle(){
   if(typeof firebase==='undefined'){toast('⭐ Service loading… please try again in a moment.','gold');return;}
+  if(isNativeApp()){
+    if(nativeGoogleAvailable()){await signInWithGoogleNative();return;}
+    // Old APK build without the native plugin — WebView OAuth can't work.
+    switchAuthTab('login');
+    toast('Please update the app (re-download the APK), or sign in with your email & password. Joined with Google? Tap "Forgot password?" once to set a password — same account.','gold');
+    return;
+  }
   if(_googleSignInBusy) return;
   _googleSignInBusy = true;
   const btn=document.querySelector('.google-signin-btn');
@@ -7426,36 +7612,50 @@ async function signInWithGoogle(){
   provider.setCustomParameters({prompt:'select_account'});
   try{
     sessionStorage.setItem('rfc_goto_dash','1');           // → applyUser navigates to dashboard on success (survives redirect)
-    // Try popup first (desktop / modern browsers)
-    await firebase.auth().signInWithPopup(provider);
-    // onAuthStateChanged + applyUser() will close the modal automatically
+    // Full-page REDIRECT rather than a popup. The app is served from
+    // ...web.app while Firebase Auth's handler lives on ...firebaseapp.com —
+    // a different origin. A popup has to hand the signed-in session back
+    // across that origin boundary, which modern browsers block via
+    // third-party-storage partitioning: Google creates the account (it shows
+    // up in the Auth console) but the app tab never receives the session, so
+    // the user is dumped back on the login screen with no error. A top-level
+    // redirect is first-party at every step, so getRedirectResult() in
+    // initUser() reliably restores the session on return — no re-login needed.
+    if(btn){btn.textContent='Redirecting to Google…';}
+    await firebase.auth().signInWithRedirect(provider);
+    // Page navigates away here; result handled by getRedirectResult() on return.
   }catch(err){
-    if(err.code==='auth/popup-blocked'||err.code==='auth/popup-closed-by-user'||err.code==='auth/cancelled-popup-request'){
-      // Popup was blocked or closed — fall back to redirect flow
-      try{
-        toast('Redirecting to Google sign-in…','gold');
-        await firebase.auth().signInWithRedirect(provider);
-        // Page will reload; result handled in initUser()
-        return;
-      }catch(redirErr){
-        toast('Google sign-in failed. Please allow popups and try again.','red');
-      }
-    } else if(err.code==='auth/network-request-failed'){
+    sessionStorage.removeItem('rfc_goto_dash');
+    _googleSignInBusy = false;
+    if(btn){btn.disabled=false;btn.innerHTML=_btnHTML||'Sign in with Google';}
+    if(err.code==='auth/network-request-failed'){
       toast('Network error. Please check your connection and try again.','gold');
     } else if(err.code==='auth/unauthorized-domain'){
       toast('Domain not authorised for Google sign-in. Contact admin.','red');
     } else {
       toast(err.message||'Google sign-in failed. Try again.','gold');
     }
-    sessionStorage.removeItem('rfc_goto_dash');   // definite failure — successful redirect returned earlier
-  }finally{
-    _googleSignInBusy = false;
-    if(btn){btn.disabled=false;btn.innerHTML=_btnHTML||'<svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;"><path d="M17.64 9.2045C17.64 8.5663 17.5827 7.9527 17.4764 7.3636H9V10.845H13.8436C13.635 11.97 13.0009 12.9231 12.0477 13.5613V15.8195H14.9564C16.6582 14.2527 17.64 11.9454 17.64 9.2045Z" fill="#4285F4"/><path d="M9 18C11.43 18 13.4673 17.1941 14.9564 15.8195L12.0477 13.5613C11.2418 14.1013 10.2109 14.4204 9 14.4204C6.65591 14.4204 4.67182 12.8372 3.96409 10.71H0.957275V13.0418C2.43818 15.9831 5.48182 18 9 18Z" fill="#34A853"/><path d="M3.96409 10.71C3.78409 10.17 3.68182 9.5931 3.68182 9C3.68182 8.4069 3.78409 7.83 3.96409 7.29V4.9582H0.957275C0.347727 6.1731 0 7.5477 0 9C0 10.4523 0.347727 11.8269 0.957275 13.0418L3.96409 10.71Z" fill="#FBBC05"/><path d="M9 3.5795C10.3214 3.5795 11.5077 4.0336 12.4405 4.9255L15.0218 2.344C13.4632 0.8918 11.4259 0 9 0C5.48182 0 2.43818 2.0168 0.957275 4.9582L3.96409 7.29C4.67182 5.1627 6.65591 3.5795 9 3.5795Z" fill="#EA4335"/></svg> Sign in with Google';}
   }
+}
+
+// ── NATIVE APP DETECTION ──
+// True inside the Android APK (Capacitor WebView). The APK appends
+// "RFCAndroidApp" to the UA; Capacitor's bridge object and the WebView "wv"
+// token are fallbacks for older installed builds.
+function isNativeApp(){
+  try{
+    if(navigator.userAgent.indexOf('RFCAndroidApp')!==-1) return true;
+    if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()) return true;
+    return /\bwv\b/.test(navigator.userAgent)&&/Android/.test(navigator.userAgent);
+  }catch(_){return false;}
 }
 
 // ── AUTH TAB SWITCH ──
 function switchAuthTab(tab){
+  // In the Android app WITHOUT the native auth plugin (old APK builds),
+  // Google OAuth can't run in the WebView — route those entry points to
+  // email/password login. With the plugin, the GOOGLE tab works natively.
+  if(tab==='google'&&isNativeApp()&&!nativeGoogleAvailable())tab='login';
   const panels={login:$('auth-login-panel'),google:$('auth-google-panel'),register:$('auth-register-panel')};
   const tabs={login:$('tab-login'),google:$('tab-google'),register:$('tab-register')};
   Object.values(panels).forEach(p=>{if(p)p.style.display='none';});
@@ -9400,7 +9600,7 @@ function shareScoreWhatsApp(){
 Get your FREE Beast Score 👇
 🔗 https://royal-fitness-club-7adc1.web.app
 
-Use my referral code *${code}* → Get ₹50 wallet bonus! 🎁`;
+Use my referral code *${code}* → Get ₹20 wallet bonus! 🎁`;
   window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
   closeModal('sharemodal');
 }
@@ -10334,39 +10534,55 @@ function _activateProUI(){
   loadPD();if(lastRes)buildMealPlan(lastRes.goal,lastRes.targetCals,lastRes.macros,lastRes.diet);buildRoadmap(lastRes?lastRes.goal:'maintain');
   setTimeout(()=>$('tracker').scrollIntoView({behavior:'smooth'}),800);
 }
-async function activatePro() {
+// Pro plan durations — price in INR; expiry = purchase date + months.
+// Edit prices here in one place.
+var PRO_PLANS={
+  1:{price:499, label:'1 Month'},
+  3:{price:1299,label:'3 Months', save:'SAVE 13%'},
+  6:{price:2399,label:'6 Months', save:'SAVE 20%'},
+  12:{price:3999,label:'1 Year',  save:'SAVE 33%'}
+};
+async function activatePro(months) {
   if(!user){closeModal('promodal');forceLogin();return;}
+  months=PRO_PLANS[months]?months:1;
+  const planCfg=PRO_PLANS[months];
   closeModal('promodal');
   toast('Opening payment...','gold');
   const c=CURRENCIES[currentCurrency]||CURRENCIES.INR;
   const now=new Date();
+  // Expiry = purchase date + N calendar months
+  const expiry=new Date(now); expiry.setMonth(expiry.getMonth()+months);
   try{
     await _loadRzp();
     // Try to get a server-side order_id; fall back to no order_id (still works with Razorpay)
     let orderId=undefined;
     try{
-      const r=await firebase.functions().httpsCallable('createRazorpayOrder')({plan:'royal_pro'});
+      const r=await firebase.functions().httpsCallable('createRazorpayOrder')({plan:'royal_pro',months:months});
       if(r.data&&r.data.orderId)orderId=r.data.orderId;
     }catch(cfErr){console.warn('[activatePro] createRazorpayOrder unavailable:',cfErr.message);}
     const rzp=new Razorpay({
       key:'rzp_live_SzivmCT3vTvTAK',
-      amount:CURRENCIES.INR.pro*100,
+      amount:planCfg.price*100,
       currency:'INR',
       order_id:orderId||undefined,
       name:'Royal Fitness Club',
-      description:'Royal Pro Subscription — Monthly',
+      description:'Royal Pro Subscription — '+planCfg.label,
       prefill:{name:user.name||'',email:user.email||'',contact:user.phone||''},
       theme:{color:'#e8001d'},
       handler:async function(resp){
-        window._trackEvent('purchase','subscription','royal_pro',CURRENCIES.INR.pro);
+        window._trackEvent('purchase','subscription','royal_pro_'+months+'m',planCfg.price);
         isPro=true;localStorage.setItem('bm_pro','true');
-        const nextBilling=new Date(now.getTime()+30*86400000);
-        localStorage.setItem('bm_sub',JSON.stringify({plan:'Royal Pro',price:c.pro,currency:currentCurrency,status:'active',started:now.toISOString(),nextBilling:nextBilling.toISOString(),method:'Razorpay',paymentId:resp.razorpay_payment_id||'',history:[{date:now.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),desc:'Royal Pro — payment successful',amt:c.sym+c.pro}]}));
-        if(window.AnalyticsService)window.AnalyticsService.trackEvent('subscription_started',{plan:'royal_pro'}).catch(()=>{});
-        // Record in Firestore
+        const nextBilling=expiry;
+        localStorage.setItem('bm_sub',JSON.stringify({plan:'Royal Pro ('+planCfg.label+')',price:planCfg.price,currency:'INR',status:'active',started:now.toISOString(),nextBilling:nextBilling.toISOString(),method:'Razorpay',paymentId:resp.razorpay_payment_id||'',history:[{date:now.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),desc:'Royal Pro '+planCfg.label+' — payment successful',amt:'₹'+planCfg.price}]}));
+        if(window.AnalyticsService)window.AnalyticsService.trackEvent('subscription_started',{plan:'royal_pro',months:months}).catch(()=>{});
+        // Record in Firestore — expiryDate drives access; it can only be
+        // written together with the new payment id (enforced by rules).
         if(user.uid&&typeof firebase!=='undefined'){
-          firebase.firestore().collection('users').doc(user.uid).update({plan:'royal_pro',lastPaymentId:resp.razorpay_payment_id||'',updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+          firebase.firestore().collection('users').doc(user.uid).update({plan:'royal_pro',planMonths:months,lastPaymentId:resp.razorpay_payment_id||'',expiryDate:firebase.firestore.Timestamp.fromDate(expiry),updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
         }
+        // Reflect immediately in the live session
+        user.plan='royal_pro';user.planExpiry=expiry.toISOString();
+        try{localStorage.setItem('bm_user',JSON.stringify(user));}catch(_){}
         // Server-side verification (best-effort)
         if(resp.razorpay_order_id&&resp.razorpay_payment_id&&resp.razorpay_signature){
           firebase.functions().httpsCallable('verifyRazorpayPayment')({orderId:resp.razorpay_order_id,paymentId:resp.razorpay_payment_id,signature:resp.razorpay_signature,plan:'royal_pro'}).catch(()=>{});
@@ -10415,7 +10631,10 @@ async function activateElite() {
         const nextBilling=new Date(now.getTime()+30*86400000);
         localStorage.setItem('bm_sub',JSON.stringify({plan:'Royal Elite',price:1999,currency:'INR',status:'active',started:now.toISOString(),nextBilling:nextBilling.toISOString(),method:'Razorpay',paymentId:resp.razorpay_payment_id||'',history:[{date:now.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),desc:'Royal Elite — payment successful',amt:'₹1,999'}]}));
         if(user.uid&&typeof firebase!=='undefined'){
-          firebase.firestore().collection('users').doc(user.uid).update({plan:'royal_elite',lastPaymentId:resp.razorpay_payment_id||'',updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+          const _elExp=new Date(now);_elExp.setMonth(_elExp.getMonth()+1);
+          firebase.firestore().collection('users').doc(user.uid).update({plan:'royal_elite',planMonths:1,lastPaymentId:resp.razorpay_payment_id||'',expiryDate:firebase.firestore.Timestamp.fromDate(_elExp),updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+          user.plan='royal_elite';user.planExpiry=_elExp.toISOString();
+          try{localStorage.setItem('bm_user',JSON.stringify(user));}catch(_){}
           firebase.firestore().collection('elite_applications').add({name:n,phone:p,goal:g,email:user.email||'',uid:user.uid,paymentId:resp.razorpay_payment_id||'',date:now.toISOString(),serverTs:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
         }
         if(resp.razorpay_order_id&&resp.razorpay_payment_id&&resp.razorpay_signature){
@@ -11361,7 +11580,7 @@ function dismissIOSBanner(){
 })();
 
 // ── ANDROID APK DOWNLOAD ──────────────────────────────────────────────────────
-const APK_URL='https://github.com/aman02899999/royal-fitness-club/releases/download/android-latest/royal-fitness-club.apk';
+const APK_URL='/royal-fitness-club.apk';
 
 function openApkModal(){openModal('apkmodal');}
 
@@ -11539,7 +11758,7 @@ function shareReferralWhatsApp(){
 
 Hey! *${senderName}* is inviting you to join India's most complete gym fitness app — *FREE!*
 
-🎁 *USE THIS REFERRAL CODE & GET ₹50 BONUS:*
+🎁 *USE THIS REFERRAL CODE & GET ₹20 BONUS:*
 
 \`\`\`${code}\`\`\`
 
@@ -11576,7 +11795,7 @@ Hey! *${senderName}* is inviting you to join India's most complete gym fitness a
 ━━━━━━━━━━━━━━━━━━━━━━━━
 ⚡ Step 1: Open link above
 ⚡ Step 2: Sign in with Google
-⚡ Step 3: Enter code *${code}* → Get ₹50 wallet bonus instantly!
+⚡ Step 3: Enter code *${code}* → Get ₹20 wallet bonus instantly!
 
 Start your transformation today 🔥👑`;
   window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
@@ -11610,68 +11829,99 @@ async function requestRedeem(){
   toast('💸 Payout request submitted for ₹'+amount,'gold');
 }
 
-// Called after registration when referral code was used
+// Referral rewards: referrer earns ₹80 when a friend registers with their
+// code; the new member earns a ₹20 welcome bonus. (Referrer earns ₹200 more
+// if the friend later goes PRO — see creditReferrerPurchaseBonus.)
+var REF_BONUS_REFERRER=80, REF_BONUS_NEWUSER=20, REF_BONUS_PURCHASE=200;
+
+// Called ONCE after registration when a referral code was used.
+// Anti-abuse: the wallet credit and the one-way signupBonusPaid flag are
+// committed in a single atomic batch — Firestore rules only allow the +₹80
+// third-party credit when that same batch flips the flag false→true, so the
+// credit cannot be replayed from the console or repeated across devices.
 async function creditReferrer(refCode){
   if(!refCode)return;
-  // Track event locally
-  const refs=JSON.parse(localStorage.getItem('rfc_referrals')||'[]');
-  refs.unshift({id:Date.now(),refCode,newUser:user?.name||'',newUserEmail:user?.email||'',date:new Date().toISOString(),credited:false,amount:100});
-  localStorage.setItem('rfc_referrals',JSON.stringify(refs));
+  refCode=String(refCode).trim().toUpperCase();
+  if(!refCode)return;
 
   const newUserName=user?.name||'New member';
   const today=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+  let credited=false;
 
   // ── Firestore cross-device credit (primary path) ───────────────────
   if(typeof firebase!=='undefined'&&user){
     try{
       const db=firebase.firestore();
+      // 0. Never pay twice — the referral event doc is one-per-new-user
+      const existing=await db.collection('referrals').doc(user.uid).get();
+      if(existing.exists&&existing.data().signupBonusPaid)return;
       // 1. Look up referrer UID from ref_codes collection
       const snap=await db.collection('ref_codes').doc(refCode).get();
       if(snap.exists){
         const referrerUid=snap.data().uid;
+        // No self-referral
         if(referrerUid&&referrerUid!==user.uid){
-          // 2. Write referral event
-          await db.collection('referrals').doc(user.uid).set({
-            refCode,referrerUid,newUserName,newUserEmail:user.email||'',
-            joined:firebase.firestore.FieldValue.serverTimestamp(),
-            signupBonusPaid:false,purchaseBonusPaid:false
-          },{merge:true});
-          // 3. Credit referrer's Firestore wallet (+₹100 for signup)
+          // 2. Write referral event (create-once; paid flags start false)
+          if(!existing.exists){
+            await db.collection('referrals').doc(user.uid).set({
+              refCode,referrerUid,newUserName,newUserEmail:user.email||'',
+              joined:firebase.firestore.FieldValue.serverTimestamp(),
+              signupBonusPaid:false,purchaseBonusPaid:false
+            });
+          }
+          // 3+4. ATOMIC batch: +₹80 to referrer's wallet AND flip the
+          // one-way paid flag. Rules verify both together (getAfter).
           const refWalletRef=db.collection('wallets').doc(referrerUid);
-          await db.runTransaction(async tx=>{
-            const doc=await tx.get(refWalletRef);
-            const current=doc.exists?doc.data():{balance:0,transactions:[]};
-            const txns=(current.transactions||[]);
-            txns.unshift({id:Date.now(),type:'referral',amount:100,desc:`Referral — ${newUserName} joined`,date:today});
-            tx.set(refWalletRef,{balance:(current.balance||0)+100,transactions:txns.slice(0,50),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-          });
-          // 4. Mark referral event credited
-          await db.collection('referrals').doc(user.uid).update({signupBonusPaid:true,signupBonusPaidAt:firebase.firestore.FieldValue.serverTimestamp()});
-          // 5. Increment ref count on referrer's user doc
+          const wSnap=await refWalletRef.get();
+          const txn={id:Date.now(),type:'referral',amount:REF_BONUS_REFERRER,desc:`Referral — ${newUserName} joined`,date:today};
+          const batch=db.batch();
+          if(wSnap.exists){
+            batch.update(refWalletRef,{
+              balance:firebase.firestore.FieldValue.increment(REF_BONUS_REFERRER),
+              transactions:firebase.firestore.FieldValue.arrayUnion(txn),
+              updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+            });
+          }else{
+            batch.set(refWalletRef,{balance:REF_BONUS_REFERRER,transactions:[txn],updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+          }
+          batch.update(db.collection('referrals').doc(user.uid),{signupBonusPaid:true,signupBonusPaidAt:firebase.firestore.FieldValue.serverTimestamp()});
+          await batch.commit();
+          credited=true;
+          // 5. Increment ref count on referrer's user doc (best effort)
           db.collection('users').doc(referrerUid).update({refCount:firebase.firestore.FieldValue.increment(1)}).catch(()=>{});
         }
       }
     }catch(fsErr){console.warn('[creditReferrer] Firestore credit error:',fsErr.message);}
   }
 
-  // ── LocalStorage same-device fallback ─────────────────────────────
-  const ownerKey=Object.keys(localStorage).find(k=>k.startsWith('rfc_refcode_')&&localStorage.getItem(k)===refCode);
-  if(ownerKey){
-    const ownerUid=ownerKey.replace('rfc_refcode_','');
-    const ownerWalletKey=`rfc_wallet_${ownerUid}_data`;
-    const ow=JSON.parse(localStorage.getItem(ownerWalletKey)||'{"balance":0,"transactions":[]}');
-    ow.balance=(ow.balance||0)+100;
-    ow.transactions.unshift({id:Date.now(),type:'referral',amount:100,desc:`Referral bonus — ${newUserName} joined`,date:today});
-    localStorage.setItem(ownerWalletKey,JSON.stringify(ow));
-    const cntKey=`rfc_ref_count_${ownerUid}`;
-    localStorage.setItem(cntKey,String((parseInt(localStorage.getItem(cntKey)||'0')+1)));
+  // Track event locally (admin same-device view)
+  const refs=JSON.parse(localStorage.getItem('rfc_referrals')||'[]');
+  refs.unshift({id:Date.now(),refCode,newUser:user?.name||'',newUserEmail:user?.email||'',date:new Date().toISOString(),credited,amount:REF_BONUS_REFERRER});
+  localStorage.setItem('rfc_referrals',JSON.stringify(refs));
+
+  // ── LocalStorage same-device fallback (only if cloud credit failed) ──
+  if(!credited){
+    const ownerKey=Object.keys(localStorage).find(k=>k.startsWith('rfc_refcode_')&&localStorage.getItem(k)===refCode);
+    if(ownerKey){
+      const ownerUid=ownerKey.replace('rfc_refcode_','');
+      if(user&&ownerUid===user.uid)return; // no self-referral
+      const ownerWalletKey=`rfc_wallet_${ownerUid}_data`;
+      const ow=JSON.parse(localStorage.getItem(ownerWalletKey)||'{"balance":0,"transactions":[]}');
+      ow.balance=(ow.balance||0)+REF_BONUS_REFERRER;
+      ow.transactions.unshift({id:Date.now(),type:'referral',amount:REF_BONUS_REFERRER,desc:`Referral bonus — ${newUserName} joined`,date:today});
+      localStorage.setItem(ownerWalletKey,JSON.stringify(ow));
+      const cntKey=`rfc_ref_count_${ownerUid}`;
+      localStorage.setItem(cntKey,String((parseInt(localStorage.getItem(cntKey)||'0')+1)));
+    }
   }
 
-  // ── Welcome bonus for new registrant (+₹50) ───────────────────────
-  setTimeout(()=>walletCredit(50,'Welcome bonus — new member!','signup_bonus'),500);
+  // ── Welcome bonus for the new registrant (+₹20) ───────────────────
+  setTimeout(()=>walletCredit(REF_BONUS_NEWUSER,'Welcome bonus — registered with a referral code! 🎁','signup_bonus'),500);
 }
 
-// Called after a referred user completes their first plan purchase — gives referrer ₹200 bonus
+// Called after a referred user completes their first plan purchase — gives
+// referrer ₹200. Same atomic credit+flag batch as the signup bonus, so it
+// can only ever pay once per referred member.
 async function creditReferrerPurchaseBonus(newUserUid){
   if(typeof firebase==='undefined')return;
   try{
@@ -11682,19 +11932,25 @@ async function creditReferrerPurchaseBonus(newUserUid){
     if(!referrerUid)return;
     const today=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
     const refWalletRef=db.collection('wallets').doc(referrerUid);
-    await db.runTransaction(async tx=>{
-      const doc=await tx.get(refWalletRef);
-      const current=doc.exists?doc.data():{balance:0,transactions:[]};
-      const txns=(current.transactions||[]);
-      txns.unshift({id:Date.now(),type:'referral_purchase',amount:200,desc:`Purchase bonus — referred member went PRO!`,date:today});
-      tx.set(refWalletRef,{balance:(current.balance||0)+200,transactions:txns.slice(0,50),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-    });
-    await db.collection('referrals').doc(newUserUid).update({purchaseBonusPaid:true,purchaseBonusPaidAt:firebase.firestore.FieldValue.serverTimestamp()});
+    const wSnap=await refWalletRef.get();
+    const txn={id:Date.now(),type:'referral_purchase',amount:REF_BONUS_PURCHASE,desc:'Purchase bonus — referred member went PRO!',date:today};
+    const batch=db.batch();
+    if(wSnap.exists){
+      batch.update(refWalletRef,{
+        balance:firebase.firestore.FieldValue.increment(REF_BONUS_PURCHASE),
+        transactions:firebase.firestore.FieldValue.arrayUnion(txn),
+        updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }else{
+      batch.set(refWalletRef,{balance:REF_BONUS_PURCHASE,transactions:[txn],updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    }
+    batch.update(db.collection('referrals').doc(newUserUid),{purchaseBonusPaid:true,purchaseBonusPaidAt:firebase.firestore.FieldValue.serverTimestamp()});
+    await batch.commit();
     // Update same-device wallet too
     const ownerWalletKey=`rfc_wallet_${referrerUid}_data`;
     const ow=JSON.parse(localStorage.getItem(ownerWalletKey)||'{"balance":0,"transactions":[]}');
-    ow.balance=(ow.balance||0)+200;
-    ow.transactions.unshift({id:Date.now(),type:'referral_purchase',amount:200,desc:'Purchase bonus — referred member went PRO!',date:today});
+    ow.balance=(ow.balance||0)+REF_BONUS_PURCHASE;
+    ow.transactions.unshift(txn);
     localStorage.setItem(ownerWalletKey,JSON.stringify(ow));
   }catch(e){console.warn('[creditReferrerPurchaseBonus]',e.message);}
 }
@@ -14865,9 +15121,30 @@ async function adminLoadRedeemRequests(){
         </div>
         <div style="font-family:'Bebas Neue',sans-serif;font-size:22px;color:var(--gold);">₹${r.amount}</div>
         <span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:4px;${r.status==='pending'?'background:rgba(251,191,36,.15);color:#fbbf24;border:1px solid rgba(251,191,36,.3);':r.status==='paid'?'background:rgba(34,197,94,.12);color:#22c55e;border:1px solid rgba(34,197,94,.3);':'background:rgba(248,113,113,.12);color:#f87171;border:1px solid rgba(248,113,113,.3);'}">${(r.status||'pending').toUpperCase()}</span>
-        ${r.status==='pending'?`<button class="bsm" style="font-size:10px;padding:5px 10px;background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.3);color:#22c55e;" onclick="adminMarkRedeemPaid('${r.id||r.fsId}','${r.fsId||''}')">✅ Mark Paid</button>`:''}
+        ${r.status==='pending'?`<button class="bsm" style="font-size:10px;padding:5px 10px;" onclick="adminVerifyReferralEarnings('${r.uid||''}',${r.amount||0})">🔍 Verify</button><button class="bsm" style="font-size:10px;padding:5px 10px;background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.3);color:#22c55e;" onclick="adminMarkRedeemPaid('${r.id||r.fsId}','${r.fsId||''}')">✅ Mark Paid</button>`:''}
       </div>`).join('');
   }catch(e){if(listEl)listEl.innerHTML='<div style="font-size:12px;color:#f87171;">Error loading: '+e.message+'</div>';}
+}
+
+// Fraud check before paying out: compare the requested amount against what
+// this user has VERIFIABLY earned from referrals (referrals docs are only
+// writable under the hardened rules, so they are the trustworthy ledger).
+async function adminVerifyReferralEarnings(uid, requested){
+  if(!uid){toast('No UID on this request — old/local entry. Verify manually.','gold');return;}
+  if(typeof firebase==='undefined'){toast('Firebase not available','gold');return;}
+  try{
+    const db=firebase.firestore();
+    const snap=await db.collection('referrals').where('referrerUid','==',uid).get();
+    let signups=0,purchases=0;
+    snap.forEach(d=>{const r=d.data();if(r.signupBonusPaid)signups++;if(r.purchaseBonusPaid)purchases++;});
+    const earned=signups*80+purchases*200;
+    const wDoc=await db.collection('wallets').doc(uid).get();
+    const cloudBal=wDoc.exists?(wDoc.data().balance||0):0;
+    const ok=requested<=earned+100; // +100 headroom for daily-login bonuses
+    toast((ok?'✅ LOOKS LEGIT':'⚠️ CHECK BEFORE PAYING')+
+      ' — verified referral earnings ₹'+earned+' ('+signups+' signups, '+purchases+' PRO), cloud wallet ₹'+cloudBal+', requested ₹'+requested+'.',
+      ok?'green':'red');
+  }catch(e){toast('Verify failed: '+e.message,'gold');}
 }
 
 async function adminMarkRedeemPaid(localId, fsId){
@@ -16626,6 +16903,15 @@ function checkOnboarding() {
 function showOnboarding() {
   var overlay = document.getElementById('ob-overlay');
   if (!overlay) return;
+  // checkOnboarding() re-runs 400ms after every applyUser() call (login,
+  // token refresh, reconnect) as long as the user hasn't finished onboarding
+  // yet. If the wizard is ALREADY open — the user is actively filling it
+  // in — a second call here must be a no-op: resetting _obData below would
+  // silently wipe their age/height/weight/gender back to the defaults with
+  // no error, which is exactly what caused plan generation to hang forever
+  // (obRunCalculation()'s own data guard would then fail silently on the
+  // wiped state). Only initialize fresh state when the wizard isn't yet showing.
+  if (overlay.style.display === 'flex') return;
   // Pre-fill name from user
   _obData = { goal: 'loss', actLevel: '1.55' };
   _obStep = 1;
@@ -16709,12 +16995,17 @@ function obStep2Next() {
   obGoTo(3);
 }
 
-// Gender radio styling
-document.querySelectorAll('input[name="ob-gender"]').forEach(function(r) {
-  r.addEventListener('change', function() {
+// Gender radio styling — delegated on document instead of binding directly
+// to the radios. The onboarding markup is parsed ~2500 lines after this
+// script runs, so a direct querySelectorAll here always found zero
+// elements and silently attached no listeners: clicking "Female" DID
+// select it (native radio behavior needs no JS), but the highlight never
+// appeared, which read to users as "Female isn't selecting."
+document.addEventListener('change', function(e) {
+  if (e.target && e.target.name === 'ob-gender') {
     document.querySelectorAll('.ob-radio').forEach(function(l) { l.classList.remove('selected'); });
-    if (r.parentElement) r.parentElement.classList.add('selected');
-  });
+    if (e.target.parentElement) e.target.parentElement.classList.add('selected');
+  }
 });
 
 function obStep3Next() {
@@ -16726,6 +17017,8 @@ function obStep3Next() {
   _obData.weight = w;
   var tw = parseFloat(document.getElementById('ob-target-weight').value);
   if (tw && tw >= 30 && tw <= 300) _obData.targetWeight = tw;
+  var rc = (document.getElementById('ob-refcode')||{}).value||'';
+  _obData.refCode = rc.trim().toUpperCase()||null;
   obGoTo(4);
 }
 
@@ -16789,7 +17082,7 @@ function obRunCalculation() {
     if (el) { el.checked = true; var w = el.closest('.hchk'); if (w) w.classList.add('on'); }
   });
   // Set whey default
-  var wheyR = document.querySelector('input[name="whey"][value="yes"]');
+  var wheyR = document.querySelector('input[name="whey"][value="with"]'); // matches the real radio values ("with"/"without"), not the old "yes"
   if (wheyR) wheyR.checked = true;
   // Cal adjustment
   var icaladj = document.getElementById('icaladj');
@@ -16800,6 +17093,11 @@ function obRunCalculation() {
   var plan = Object.assign({}, d, { ts: Date.now() });
   localStorage.setItem('rfc_userplan_' + user.uid, JSON.stringify(plan));
   localStorage.setItem('rfc_onboarded_' + user.uid, '1');
+  // Referral code entered during onboarding (Google signups don't pass
+  // through registerWithCode) — pay the referrer ₹80 / new member ₹20.
+  if (d.refCode && typeof creditReferrer === 'function') {
+    try { creditReferrer(d.refCode); } catch(e) {}
+  }
   // Show result step
   setTimeout(function() { obShowResult(); }, 300);
 }
@@ -16863,7 +17161,7 @@ function restoreUserPlan() {
       var el = document.getElementById('hc-' + hc);
       if (el) { el.checked = true; var w = el.closest('.hchk'); if (w) w.classList.add('on'); }
     });
-    var wheyR = document.querySelector('input[name="whey"][value="yes"]');
+    var wheyR = document.querySelector('input[name="whey"][value="with"]');
     if (wheyR) wheyR.checked = true;
     var icaladj = document.getElementById('icaladj');
     if (icaladj) icaladj.value = goalVal === 'loss' ? 500 : goalVal === 'gain' ? 350 : 0;
@@ -19121,6 +19419,10 @@ document.addEventListener('change', function(e) {
       <div class="ob-field">
         <label class="ob-label">Target weight (kg) <span style="font-size:10px;color:var(--muted);">optional</span></label>
         <input class="ob-input" id="ob-target-weight" type="number" min="30" max="300" placeholder="e.g. 68">
+      </div>
+      <div class="ob-field">
+        <label class="ob-label">Referral code <span style="font-size:10px;color:var(--muted);">optional — you get ₹20, your friend gets ₹80</span></label>
+        <input class="ob-input" id="ob-refcode" type="text" placeholder="e.g. RFC-A3K9P2" autocomplete="off" style="text-transform:uppercase;letter-spacing:2px;">
       </div>
       <button class="ob-btn" onclick="obStep3Next()">NEXT →</button>
     </div>
@@ -22367,9 +22669,17 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{
       if(u.gymMember || u.userType==='member') return 'member';
     }
     if(PRO() || (u.plan && /pro|elite/i.test(u.plan))){
+      // Cloud-side plan expiry (set at purchase: now + 1/3/6/12 months)
+      if(u.planExpiry){ var pe=new Date(u.planExpiry).getTime(); if(!isNaN(pe)&&pe<now) return 'expired'; }
       var sub=null; try{ sub=JSON.parse(localStorage.getItem('bm_sub')||'null'); }catch(e){}
       if(sub && sub.nextBilling){ var nb=new Date(sub.nextBilling).getTime(); if(!isNaN(nb)&&nb<now) return 'expired'; }
       return 'pro';
+    }
+    // Free (digital) users get a 1-month trial from signup; after that the
+    // tools lock until they upgrade. Gym members never hit this.
+    if(u.trialEnd && u.gymMember!==true){
+      var te=new Date(u.trialEnd).getTime();
+      if(!isNaN(te) && te<now) return 'trial_expired';
     }
     return 'free';
   }
@@ -22411,8 +22721,18 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{
         +'<button class="rfc-gate-secondary" onclick="switchScreen(\'plans\')">See all plans</button>'
         +'</div>'+joinBlock();
     }
+    if(kind==='trial'){
+      var price2 = (window.CURRENCIES && window.currentCurrency && CURRENCIES[currentCurrency]) ? (CURRENCIES[currentCurrency].sym+CURRENCIES[currentCurrency].pro) : '\u20b9499';
+      return '<div class="rfc-gate-icon">\u23f3</div>'
+        +'<div class="rfc-gate-title">Your 1-month free trial has ended</div>'
+        +'<div class="rfc-gate-sub">You\'ve enjoyed 30 days of Royal Fitness Club free. Upgrade to <strong>Royal Pro</strong> (from '+price2+'/month \u2014 3, 6 &amp; 12-month plans save more) to keep using all the tools, or join the gym to get everything free.</div>'
+        +'<div class="rfc-gate-btns">'
+        +'<button class="rfc-gate-primary" onclick="rfcGateUpgrade()">\u26a1 Upgrade now \u2014 keep my access</button>'
+        +'<button class="rfc-gate-secondary" onclick="switchScreen(\'plans\')">See all plans</button>'
+        +'</div>'+joinBlock();
+    }
     // expired
-    return '<div class="rfc-gate-icon">⌛</div>'
+    return '<div class="rfc-gate-icon">\u231b</div>'
       +'<div class="rfc-gate-title">Your membership has expired</div>'
       +'<div class="rfc-gate-sub">Renew to keep your full access, or rejoin Royal Fitness Club for everything free — plus a welcome gift.</div>'
       +'<div class="rfc-gate-btns">'
@@ -22441,6 +22761,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{
     if(t==='admin') return;                       // admins: full access
     var kind=null;
     if(t==='expired'){ if(!BROWSE_SCREENS[name]) kind='expired'; }
+    else if(t==='trial_expired'){ if(!BROWSE_SCREENS[name]) kind='trial'; }
     else if(t==='out'){ if(!BROWSE_SCREENS[name]) kind='login'; }
     else if(PRO_SCREENS[name] && t==='free'){ kind='pro'; }   // logged-in free user hits a pro screen
     if(!kind) return;
