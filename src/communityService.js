@@ -37,7 +37,16 @@
    */
   function displayName(fullName) {
     const parts = (fullName || 'Beast').trim().split(/\s+/);
-    if (parts.length === 1) return parts[0];
+    if (parts.length === 1) {
+      // Auth-fallback paths set name to the email local-part when no real
+      // name is available (e.g. "priya.sharma1994"), which is often itself
+      // a real name and more identifying than intended on a public board.
+      // A genuine single first name ("Priya") has no dot/digit, so it still
+      // passes through unmodified.
+      var token = parts[0];
+      var alpha = token.split(/[^A-Za-z]+/)[0];
+      return alpha || token;
+    }
     return parts[0] + ' ' + parts[parts.length - 1][0].toUpperCase() + '.';
   }
 

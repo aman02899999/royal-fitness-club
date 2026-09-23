@@ -1,4 +1,4 @@
-const CACHE = 'rfc-v75';
+const CACHE = 'rfc-v76';
 const STATIC = [
   '/',
   '/index.html',
