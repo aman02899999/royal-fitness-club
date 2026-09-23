@@ -204,7 +204,7 @@ window._trackEvent=function(action,category,label,value){
 (function(){
   'use strict';
   var EXACT=['bm_user','bm_inp','bm_hist','bm_meas','bm_last_result','bm_elite','bm_pd','bm_scores','bm_sub','bm_wklogs','bm_progress_photos','bm_roadmap_prefs','rfc_admin_pdfs','rfc_admin_plans','rfc_challenges','rfc_nav_control','rfc_progress_photos','rfc_redeem_reqs','rfc_referrals','rfc_site_settings','rfc_streak_data','rfc_week_xp','rfc_wod_library'];
-  var PREFIX=['bm_refs_','rfc_blood_reports_','rfc_ch_joined_','rfc_ch_prog_','rfc_cprog_','rfc_purchased_','rfc_userplan_','rfc_workouts_'];
+  var PREFIX=['bm_refs_','bm_water_','bm_pr_','bm_pdf_','rfc_blood_reports_','rfc_ch_joined_','rfc_ch_prog_','rfc_cprog_','rfc_purchased_','rfc_userplan_','rfc_workouts_'];
   try{
     var keys=[]; for(var i=0;i<localStorage.length;i++){ keys.push(localStorage.key(i)); }
     keys.forEach(function(k){
@@ -7080,8 +7080,14 @@ let mx=0,my=0,cx=0,cy=0;
   });
 })();
 // ── PARTICLES ──
+// Ambient decoration for the pre-login landing/marketing page. Previously
+// ran forever for the entire tab lifetime (every screen, every session,
+// indefinitely creating/removing a DOM node every 700ms) with no way to
+// stop — real cost on mobile/Android WebView battery. Stopped for good the
+// first time a real session starts (see applyUser()), since it's not
+// meant to be visible once the user is inside the authenticated app.
 const pc=['#e8001d','#ff4500','#ffd000','#ff8c00'];
-setInterval(()=>{if(document.hidden)return;const p=document.createElement('div');p.className='pt';const s=Math.random()*5+2;p.style.cssText=`width:${s}px;height:${s}px;left:${Math.random()*100}%;background:${pc[Math.floor(Math.random()*4)]};animation-duration:${Math.random()*8+6}s;animation-delay:${Math.random()*2}s;`;document.getElementById('ptcl').appendChild(p);setTimeout(()=>p.remove(),14000);},700);
+let _ptclInterval=setInterval(()=>{if(document.hidden)return;const p=document.createElement('div');p.className='pt';const s=Math.random()*5+2;p.style.cssText=`width:${s}px;height:${s}px;left:${Math.random()*100}%;background:${pc[Math.floor(Math.random()*4)]};animation-duration:${Math.random()*8+6}s;animation-delay:${Math.random()*2}s;`;document.getElementById('ptcl').appendChild(p);setTimeout(()=>p.remove(),14000);},700);
 // ── HERO BANNER ACTIVE ──
 (function initHero(){
   // Count-up animation helper
@@ -7117,6 +7123,10 @@ setInterval(()=>{if(document.hidden)return;const p=document.createElement('div')
 })();
 // ── UTILITY ──
 const $=id=>document.getElementById(id);
+// Escape admin/user-typed plain text before it's interpolated into an
+// innerHTML template (course/plan names, descriptions, etc.) — those fields
+// are meant to be plain text, not markup.
+function escHtml(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function toast(msg,type='fire'){const t=$('toast');t.textContent=msg;t.className=`toast ${type} show`;setTimeout(()=>{t.className=`toast ${type}`;},3500);}
 function openModal(id){
   if(isAdminUser()&&(id==='promodal'||id==='gym-gate'))return; // admin bypasses all gates
@@ -7137,9 +7147,14 @@ let user=null,isPro=false;
 
 function initUser(){
   if(typeof firebase==='undefined'){
-    // Firebase not loaded — fall back to localStorage
+    // Firebase not loaded — fall back to localStorage so the member can
+    // still browse their own cached data offline. The admin panel is
+    // intentionally NOT surfaced here even if a cached profile claims
+    // role:'admin' — that claim is unverified without a live Firebase
+    // session (anyone can edit localStorage), so admin UI only ever
+    // appears after a real, server-checked sign-in.
     const u=localStorage.getItem('bm_user');
-    if(u){user=JSON.parse(u);isPro=localStorage.getItem('bm_pro')==='true';applyUser();if(user.role==='admin')showAdminLink();}
+    if(u){user=JSON.parse(u);isPro=localStorage.getItem('bm_pro')==='true';applyUser();}
     // No auto-popup — user can browse freely; login triggered by tool use
     return;
   }
@@ -7389,6 +7404,9 @@ function showMembershipGate(type,expDate){
 function applyUser(){
   if(!user)return;
   if(!user.name && user.displayName) user.name = user.displayName;
+  // A real session has started — the ambient landing-page particle effect
+  // is never visible again from here on, so stop paying its 700ms DOM cost.
+  if(_ptclInterval){clearInterval(_ptclInterval);_ptclInterval=null;const _pe=document.getElementById('ptcl');if(_pe)_pe.innerHTML='';}
   // Close login modal if it's open (handles Google sign-in redirect & popup flows)
   const _lm=$('loginmodal');if(_lm&&_lm.classList.contains('open'))closeLoginModal();
   // After an interactive sign-in (email / Google popup / Google redirect), land the
@@ -7689,22 +7707,38 @@ async function registerWithCode(){
     const codeData=codeDoc.data();
     if(codeData.used){errEl.textContent='❌ This code has already been used. Please contact the gym.';return;}
     if(codeData.expiryDate&&new Date(codeData.expiryDate)<new Date()){errEl.textContent='❌ This code has expired. Please contact the gym for a new one.';return;}
-    // 2. Create Firebase Auth account
+    // 2. Create Firebase Auth account — this is what gives us a real
+    // request.auth.uid, which the codes/{code} rule requires as `usedBy`
+    // before it will let us claim the code, so it has to happen first.
     btn.textContent='Creating account...';
     const cred=await firebase.auth().createUserWithEmailAndPassword(email,pass);
     const uid=cred.user.uid;
     const expiryTs=codeData.expiryDate?firebase.firestore.Timestamp.fromDate(new Date(codeData.expiryDate)):null;
-    // 3. Create Firestore user document
+    // 3. Claim the code BEFORE creating the member profile, not after.
+    // Firestore evaluates the rule's `resource.data.used==false` against the
+    // server's current state at commit time, so if two people race on the
+    // same one-time code, only the first update here actually succeeds — the
+    // loser gets permission-denied and must not be allowed to proceed to
+    // step 4. (The previous order created the full member profile FIRST and
+    // marked the code used last, leaving a window where two concurrent
+    // registrations could both pass the earlier `codeData.used` read-check
+    // and both end up with a full gymMember:true account off one code.)
+    try{
+      await firebase.firestore().collection('codes').doc(code).update({
+        used:true,usedBy:uid,usedAt:firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }catch(claimErr){
+      try{await cred.user.delete();}catch(delErr){}
+      errEl.textContent='❌ This code was just used by someone else. Please contact the gym for a new one.';
+      return;
+    }
+    // 4. Create Firestore user document
     await firebase.firestore().collection('users').doc(uid).set({
       name,email,phone:phone||'',plan:codeData.plan,role:'member',gymMember:true,
       memberCode:code,joinDate:codeData.joinDate||'',
       membershipExpiry:expiryTs,
       createdAt:firebase.firestore.FieldValue.serverTimestamp(),
       lastLogin:firebase.firestore.FieldValue.serverTimestamp()
-    });
-    // 4. Mark code as used
-    await firebase.firestore().collection('codes').doc(code).update({
-      used:true,usedBy:uid,usedAt:firebase.firestore.FieldValue.serverTimestamp()
     });
     closeLoginModal();
     toast('Welcome to Royal Fitness Club! 🏋️🔥');
@@ -7771,10 +7805,24 @@ function showAdminLink(){
   }
 }
 
+// Personal calculator/health/subscription data cached under single global
+// (non-namespaced-by-uid) localStorage keys. On a shared/family device, the
+// next member to log in would otherwise see the previous member's body-comp
+// numbers, photos and Pro status until they overwrite it themselves — clear
+// these on every sign-out, from both logout paths below.
+function _clearPersonalCache(){
+  ['bm_inp','bm_hist','bm_meas','bm_last_result','bm_elite','bm_pd','bm_scores',
+   'bm_sub','bm_wklogs','bm_progress_photos','bm_roadmap_prefs',
+   'bm_photo_before','bm_photo_after','bm_photo_side'
+  ].forEach(function(k){try{localStorage.removeItem(k);}catch(e){}});
+  lastRes=null;
+}
+
 $('btnlo').addEventListener('click',async function(){
   try{if(typeof firebase!=='undefined')await firebase.auth().signOut();}catch(e){}
   user=null;isPro=false;
   localStorage.removeItem('bm_user');localStorage.removeItem('bm_pro');
+  _clearPersonalCache();
   $('upill').classList.remove('on');$('ppro').classList.remove('on');
   $('navlbtn').style.display='block';$('tracker').classList.remove('pro-on');if($('navtr'))$('navtr').style.display='none';
   $('rescont').style.display='none';
@@ -7786,6 +7834,7 @@ async function logout(){
   try{if(typeof firebase!=='undefined')await firebase.auth().signOut();}catch(e){}
   user=null;isPro=false;
   localStorage.removeItem('bm_user');localStorage.removeItem('bm_pro');
+  _clearPersonalCache();
   location.reload();
 }
 // ── PRO ──
@@ -8150,7 +8199,13 @@ $('calcbtn').addEventListener('click',()=>{if(!user){toast('⚠️ Please log in
 
 function calculate(){
   const age=parseFloat($('ia').value),weight=parseFloat($('iw').value),height=parseFloat($('ih').value);
-  const waist=parseFloat($('iwa').value)||weight*0.52;
+  // Fallback when the optional waist field is left blank: estimate from the
+  // standard "healthy" waist-to-height ratio (~0.52), the same threshold this
+  // calculator already uses elsewhere. This used to multiply by *weight*
+  // instead of *height* — dimensionally nonsensical (kg isn't cm) — which
+  // drove calcBF()'s log-based formula to its floor for anyone who skipped
+  // this field, regardless of their actual body composition.
+  const waist=parseFloat($('iwa').value)||height*0.52;
   const neck=parseFloat($('ineck').value)||0;
   const hip=parseFloat($('ihip').value)||0;
   const act=parseFloat($('iact').value),goal=getGoal(),gender=getGender(),diet=$('idiet').value;
@@ -10575,19 +10630,26 @@ async function activatePro(months) {
         const nextBilling=expiry;
         localStorage.setItem('bm_sub',JSON.stringify({plan:'Royal Pro ('+planCfg.label+')',price:planCfg.price,currency:'INR',status:'active',started:now.toISOString(),nextBilling:nextBilling.toISOString(),method:'Razorpay',paymentId:resp.razorpay_payment_id||'',history:[{date:now.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),desc:'Royal Pro '+planCfg.label+' — payment successful',amt:'₹'+planCfg.price}]}));
         if(window.AnalyticsService)window.AnalyticsService.trackEvent('subscription_started',{plan:'royal_pro',months:months}).catch(()=>{});
-        // Record in Firestore — expiryDate drives access; it can only be
-        // written together with the new payment id (enforced by rules).
-        if(user.uid&&typeof firebase!=='undefined'){
-          firebase.firestore().collection('users').doc(user.uid).update({plan:'royal_pro',planMonths:months,lastPaymentId:resp.razorpay_payment_id||'',expiryDate:firebase.firestore.Timestamp.fromDate(expiry),updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
-        }
-        // Reflect immediately in the live session
+        // Reflect immediately in the live session (local-only, for instant UX —
+        // the real entitlement lives in Firestore users/{uid}.plan, which only
+        // Cloud Functions can write; see verifyRazorpayPayment below).
         user.plan='royal_pro';user.planExpiry=expiry.toISOString();
         try{localStorage.setItem('bm_user',JSON.stringify(user));}catch(_){}
-        // Server-side verification (best-effort)
+        // Server-side verification is the ONLY thing that actually grants the
+        // plan (Firestore rules no longer let the client write plan/expiryDate
+        // directly — a prior version did, which let anyone self-grant a paid
+        // plan for free). Wait for it before crediting the referrer's
+        // purchase bonus, since that credit itself now requires this
+        // account's plan to already show as paid server-side.
         if(resp.razorpay_order_id&&resp.razorpay_payment_id&&resp.razorpay_signature){
-          firebase.functions().httpsCallable('verifyRazorpayPayment')({orderId:resp.razorpay_order_id,paymentId:resp.razorpay_payment_id,signature:resp.razorpay_signature,plan:'royal_pro'}).catch(()=>{});
+          try{
+            await firebase.functions().httpsCallable('verifyRazorpayPayment')({orderId:resp.razorpay_order_id,paymentId:resp.razorpay_payment_id,signature:resp.razorpay_signature});
+            creditReferrerPurchaseBonus(user.uid).catch(()=>{});
+          }catch(vErr){
+            console.warn('[activatePro] verifyRazorpayPayment failed:',vErr.message);
+            toast('Payment received — activating your plan, this can take a minute. The Razorpay webhook will also confirm it shortly.','gold');
+          }
         }
-        creditReferrerPurchaseBonus(user.uid).catch(()=>{});
         _activateProUI();
         toast('👑 Royal Pro is now active — welcome to the top tier!','gold');
       }
@@ -10632,15 +10694,21 @@ async function activateElite() {
         localStorage.setItem('bm_sub',JSON.stringify({plan:'Royal Elite',price:1999,currency:'INR',status:'active',started:now.toISOString(),nextBilling:nextBilling.toISOString(),method:'Razorpay',paymentId:resp.razorpay_payment_id||'',history:[{date:now.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}),desc:'Royal Elite — payment successful',amt:'₹1,999'}]}));
         if(user.uid&&typeof firebase!=='undefined'){
           const _elExp=new Date(now);_elExp.setMonth(_elExp.getMonth()+1);
-          firebase.firestore().collection('users').doc(user.uid).update({plan:'royal_elite',planMonths:1,lastPaymentId:resp.razorpay_payment_id||'',expiryDate:firebase.firestore.Timestamp.fromDate(_elExp),updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+          // Local-only optimistic reflection — see activatePro for why the
+          // real plan/expiryDate write now happens exclusively server-side.
           user.plan='royal_elite';user.planExpiry=_elExp.toISOString();
           try{localStorage.setItem('bm_user',JSON.stringify(user));}catch(_){}
           firebase.firestore().collection('elite_applications').add({name:n,phone:p,goal:g,email:user.email||'',uid:user.uid,paymentId:resp.razorpay_payment_id||'',date:now.toISOString(),serverTs:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
         }
         if(resp.razorpay_order_id&&resp.razorpay_payment_id&&resp.razorpay_signature){
-          firebase.functions().httpsCallable('verifyRazorpayPayment')({orderId:resp.razorpay_order_id,paymentId:resp.razorpay_payment_id,signature:resp.razorpay_signature,plan:'royal_elite'}).catch(()=>{});
+          try{
+            await firebase.functions().httpsCallable('verifyRazorpayPayment')({orderId:resp.razorpay_order_id,paymentId:resp.razorpay_payment_id,signature:resp.razorpay_signature});
+            creditReferrerPurchaseBonus(user.uid).catch(()=>{});
+          }catch(vErr){
+            console.warn('[activateElite] verifyRazorpayPayment failed:',vErr.message);
+            toast('Payment received — activating your plan, this can take a minute. The Razorpay webhook will also confirm it shortly.','gold');
+          }
         }
-        creditReferrerPurchaseBonus(user.uid).catch(()=>{});
         _activateProUI();
         toast('💎 Royal Elite activated — your coach will WhatsApp you within 24h!','gold');
       }
@@ -11916,6 +11984,13 @@ async function creditReferrer(refCode){
   }
 
   // ── Welcome bonus for the new registrant (+₹20) ───────────────────
+  // walletCredit() is a plain additive localStorage write with no dedup of
+  // its own (unlike the referrer's credit above, which is guarded by the
+  // one-way signupBonusPaid flag in Firestore). Two near-simultaneous calls
+  // to creditReferrer() — e.g. a fast double-click on "Generate Plan" before
+  // either write had committed — could otherwise double-pay this bonus.
+  if(user&&localStorage.getItem(`rfc_welcome_bonus_paid_${user.uid}`)==='1')return;
+  if(user)localStorage.setItem(`rfc_welcome_bonus_paid_${user.uid}`,'1');
   setTimeout(()=>walletCredit(REF_BONUS_NEWUSER,'Welcome bonus — registered with a referral code! 🎁','signup_bonus'),500);
 }
 
@@ -13611,9 +13686,9 @@ function renderCourses() {
       </div>
       <div class="cr-body">
         ${pharmaWarn}
-        <div class="cr-name">${c.name}</div>
+        <div class="cr-name">${escHtml(c.name)}</div>
         ${examPassed ? '<div style="background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);border-radius:6px;padding:6px 10px;font-size:11px;color:#22c55e;font-weight:700;margin-bottom:8px;">🏅 EXAM PASSED — Badge Earned</div>' : ''}
-        <div class="cr-desc">${c.desc.substring(0,120)}…</div>
+        <div class="cr-desc">${escHtml(c.desc.substring(0,120))}…</div>
         <div class="cr-meta">
           <span>⏱ ${c.duration}</span>
           <span>📚 ${total} modules</span>
@@ -15758,7 +15833,7 @@ function renderAdmPlans() {
     const periodLabel = p.period==='year' ? '/yr' : p.period==='lifetime' ? ' lifetime' : '/mo';
     return `<div class="adm-plan-row" style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px;display:grid;grid-template-columns:1fr auto auto auto;gap:12px;align-items:center;">
       <div>
-        <div style="font-weight:700;font-size:14px;margin-bottom:4px;">${p.badge||''} <span contenteditable="true" style="outline:none;border-bottom:1px dashed transparent;padding:1px 3px;border-radius:3px;" onblur="admPlanInlineEdit(${idx},'name',this.textContent.trim())" onmouseover="this.style.borderBottomColor='rgba(232,0,29,.4)'" onmouseout="this.style.borderBottomColor='transparent'">${p.name}</span></div>
+        <div style="font-weight:700;font-size:14px;margin-bottom:4px;">${escHtml(p.badge||'')} <span contenteditable="true" style="outline:none;border-bottom:1px dashed transparent;padding:1px 3px;border-radius:3px;" onblur="admPlanInlineEdit(${idx},'name',this.textContent.trim())" onmouseover="this.style.borderBottomColor='rgba(232,0,29,.4)'" onmouseout="this.style.borderBottomColor='transparent'">${escHtml(p.name)}</span></div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="font-family:'Bebas Neue',sans-serif;font-size:20px;color:var(--red);">₹</span>
           <span class="admin-inline-price" contenteditable="true" title="Click to edit price" onblur="admPlanInlineEdit(${idx},'price',parseInt(this.textContent.replace(/[^0-9]/g,''))||0)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">${(p.price||0).toLocaleString()}</span>
@@ -15771,7 +15846,7 @@ function renderAdmPlans() {
         </div>
         <div style="margin-top:8px;">
           <div style="font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">Features (click to edit)</div>
-          <div contenteditable="true" style="font-size:11px;color:rgba(255,255,255,.6);line-height:1.7;outline:none;border:1px dashed transparent;padding:4px 6px;border-radius:4px;white-space:pre-line;" title="Edit features, one per line" onblur="admPlanInlineEdit(${idx},'features',this.textContent.trim().split('\\n').filter(f=>f.trim()))" onmouseover="this.style.borderColor='rgba(255,255,255,.1)'" onmouseout="this.style.borderColor='transparent'">${(p.features||[]).join('\n')}</div>
+          <div contenteditable="true" style="font-size:11px;color:rgba(255,255,255,.6);line-height:1.7;outline:none;border:1px dashed transparent;padding:4px 6px;border-radius:4px;white-space:pre-line;" title="Edit features, one per line" onblur="admPlanInlineEdit(${idx},'features',this.textContent.trim().split('\\n').filter(f=>f.trim()))" onmouseover="this.style.borderColor='rgba(255,255,255,.1)'" onmouseout="this.style.borderColor='transparent'">${escHtml((p.features||[]).join('\n'))}</div>
         </div>
       </div>
       <div>
@@ -16018,6 +16093,10 @@ function switchScreen(name, navEl) {
   if (name === 'admin') { if (isAdminUser()) renderAdminPanel(); else { toast('🔐 Admin access only.','gold'); switchScreen('dashboard', document.querySelector('[data-screen=dashboard]')); } }
   if (name === 'leaderboard') { renderLeaderboard(currentLbBoard || 'tiger', null); _updateLbMotivator(); if(user&&window.CommunityService)loadLeaderboard(); }
   else { if(_lbUnsub){try{_lbUnsub();}catch(e){}}_lbUnsub=null; } // tear down real-time listener when leaving leaderboard
+  // Pause the meditation countdown when leaving that screen — it previously
+  // kept ticking (and touching DOM nodes that no longer matter) indefinitely
+  // in the background until the user manually returned to pause/reset it.
+  if (name !== 'meditation' && typeof _medTimer !== 'undefined' && _medTimer.running) { clearInterval(_medTimer.interval); _medTimer.running = false; }
   if (name === 'pdfshop') { renderPDFShop(); initBundles(); }
   if (name === 'dashboard') populateDashboard();
   if (name === 'referrals') {
@@ -19862,9 +19941,13 @@ document.addEventListener('change', function(e) {
 
     renderStreakHero();
 
-    // Check warning every minute
+    // Check warning every minute. initStreakSystem() re-runs on every
+    // applyUser() call (login, token refresh, reconnect — see the patch
+    // below), which previously stacked a new uncleared 60s interval each
+    // time, accumulating for the life of the tab.
     checkStreakWarning();
-    setInterval(checkStreakWarning, 60000);
+    if(window._streakWarnInterval) clearInterval(window._streakWarnInterval);
+    window._streakWarnInterval = setInterval(checkStreakWarning, 60000);
   };
 
   // Patch applyUser
@@ -20230,10 +20313,13 @@ document.addEventListener('change', function(e) {
     }
   }
 
-  // Run check every 5 minutes while app is open
+  // Run check every 5 minutes while app is open. startScheduler() re-runs on
+  // every applyUser() call (login, token refresh, reconnect), which
+  // previously stacked a new uncleared 5-minute interval each time.
   function startScheduler(){
     checkSchedule();
-    setInterval(checkSchedule, 5 * 60 * 1000);
+    if(window._pushSchedulerInterval) clearInterval(window._pushSchedulerInterval);
+    window._pushSchedulerInterval = setInterval(checkSchedule, 5 * 60 * 1000);
   }
 
   // ── PERMISSION PROMPT UI ──────────────────────────────────────────
@@ -22398,7 +22484,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{
   var BR_PARSE = [
     {id:'hba1c',       a:['hba1c','glycated haemoglobin','glycated hemoglobin','glycosylated','hb a1c']},
     {id:'freet4',      a:['free t4','free thyroxine','ft4']},
-    {id:'freetesto',   a:['free testosterone','free testo']},
+    {id:'freetesto',   a:['free testosterone','free testo','testosterone free','testosterone, free']},
     {id:'testo',       a:['total testosterone','serum testosterone','testosterone total','testosterone']},
     {id:'ldl',         a:['ldl cholesterol','ldl-c','ldl direct','ldl']},
     {id:'hdl',         a:['hdl cholesterol','hdl-c','hdl']},
@@ -22463,9 +22549,19 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{
       for(var i=0;i<p.a.length;i++){
         var alias=p.a[i];
         // (?<!free ) avoids capturing the free value for total testosterone, etc.
+        // (also guards the reversed "Testosterone, Free" phrasing via the
+        // qualifier-word block below, which stops "testosterone" matching
+        // when immediately followed by ", Free"/"- Free" rather than a value)
         var pre = (p.id==='testo') ? '(?<!free )(?<!free  )' : '';
+        // Block the alias from matching when it's immediately followed by a
+        // separator + another WORD (a qualifier, e.g. "Cholesterol - LDL",
+        // "Cholesterol/HDL Ratio", "Testosterone, Free") rather than a
+        // separator + a NUMBER (a real value). Without this, a bare alias
+        // like "cholesterol" would happily match inside "Cholesterol/HDL
+        // Ratio  3.8" and silently store the ratio as Total Cholesterol.
+        var noQualifier = '(?!\\s*[,\\-\\/–—]\\s*[a-zA-Z])';
         var re;
-        try{ re=new RegExp(pre+'(?:^|[^a-z0-9])'+esc(alias)+'(?![a-z0-9])[^0-9\\n]{0,28}?([0-9]{1,5}(?:\\.[0-9]{1,3})?)(?!\\s*[-–—/x×^*])','i'); }
+        try{ re=new RegExp(pre+'(?:^|[^a-z0-9])'+esc(alias)+'(?![a-z0-9])'+noQualifier+'[^0-9\\n]{0,28}?([0-9]{1,5}(?:\\.[0-9]{1,3})?)(?!\\s*[-–—/x×^*])','i'); }
         catch(e){ re=new RegExp('(?:^|[^a-z0-9])'+esc(alias)+'(?![a-z0-9])[^0-9\\n]{0,28}?([0-9]{1,5}(?:\\.[0-9]{1,3})?)','i'); }
         var m=re.exec(t);
         if(m){

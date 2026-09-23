@@ -45,11 +45,24 @@ const getRazorpay = () => new Razorpay({
 
 // ---------------------------------------------------------------------------
 // Plan amounts (in paise — 1 INR = 100 paise)
+// royal_pro is sold in four durations; royal_elite is always 1 month.
+// This table is the single source of truth for both what Razorpay actually
+// charges (the order amount) and what expiry/entitlement the server grants
+// after payment — the client's requested plan/months are never trusted.
 // ---------------------------------------------------------------------------
-const PLAN_AMOUNTS = {
-  royal_pro: 49900,    // ₹499
-  royal_elite: 199900, // ₹1999
-};
+const PRO_PLAN_AMOUNTS = { 1: 49900, 3: 129900, 6: 239900, 12: 399900 }; // ₹499 / ₹1,299 / ₹2,399 / ₹3,999
+const ELITE_AMOUNT = 199900; // ₹1,999
+
+function resolvePlanAmount(plan, months) {
+  if (plan === 'royal_pro') {
+    const m = PRO_PLAN_AMOUNTS[months] ? months : 1;
+    return { months: m, amount: PRO_PLAN_AMOUNTS[m] };
+  }
+  if (plan === 'royal_elite') {
+    return { months: 1, amount: ELITE_AMOUNT };
+  }
+  return null;
+}
 
 // ---------------------------------------------------------------------------
 // PDF product catalog
@@ -69,33 +82,35 @@ exports.createRazorpayOrder = functions
       throw new functions.https.HttpsError('unauthenticated', 'You must be logged in to create a payment order.');
     }
 
-    const { plan } = data;
+    const { plan, months } = data;
     const uid = context.auth.uid;
-    const amount = PLAN_AMOUNTS[plan];
+    const resolved = resolvePlanAmount(plan, months);
 
-    if (!amount) {
+    if (!resolved) {
       throw new functions.https.HttpsError('invalid-argument', `Invalid plan "${plan}". Valid options: royal_pro, royal_elite.`);
     }
+    const { amount, months: resolvedMonths } = resolved;
 
     try {
       const order = await getRazorpay().orders.create({
         amount,
         currency: 'INR',
         receipt: `rfc_${uid}_${Date.now()}`,
-        notes: { uid, plan },
+        notes: { uid, plan, months: resolvedMonths },
       });
 
       await admin.firestore().collection('payment_orders').doc(order.id).set({
         orderId: order.id,
         uid,
         plan,
+        months: resolvedMonths,
         amount,
         currency: 'INR',
         status: 'created',
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
       });
 
-      console.log('[createRazorpayOrder] Order created:', order.id, uid, plan);
+      console.log('[createRazorpayOrder] Order created:', order.id, uid, plan, resolvedMonths + 'mo');
       return { orderId: order.id, amount, currency: 'INR', keyId: RZP_KEY_ID.value() };
     } catch (err) {
       console.error('[createRazorpayOrder] Error:', err);
@@ -113,11 +128,11 @@ exports.verifyRazorpayPayment = functions
       throw new functions.https.HttpsError('unauthenticated', 'You must be logged in to verify a payment.');
     }
 
-    const { orderId, paymentId, signature, plan } = data;
+    const { orderId, paymentId, signature } = data;
     const uid = context.auth.uid;
 
-    if (!orderId || !paymentId || !signature || !plan) {
-      throw new functions.https.HttpsError('invalid-argument', 'orderId, paymentId, signature, and plan are all required.');
+    if (!orderId || !paymentId || !signature) {
+      throw new functions.https.HttpsError('invalid-argument', 'orderId, paymentId, and signature are all required.');
     }
 
     const expectedSignature = crypto
@@ -132,35 +147,68 @@ exports.verifyRazorpayPayment = functions
 
     try {
       const db = admin.firestore();
+
+      // The order record created server-side in createRazorpayOrder is the
+      // ONLY source of truth for plan/amount/months — a client-supplied
+      // plan was previously trusted here, letting someone who legitimately
+      // paid for royal_pro pass plan:'royal_elite' and get upgraded past
+      // what they paid for.
+      const orderRef = db.collection('payment_orders').doc(orderId);
+      const orderSnap = await orderRef.get();
+      if (!orderSnap.exists) {
+        throw new functions.https.HttpsError('not-found', 'Unknown order.');
+      }
+      const order = orderSnap.data();
+      if (order.uid !== uid) {
+        throw new functions.https.HttpsError('permission-denied', 'This order does not belong to you.');
+      }
+
+      // Idempotent: a signature stays valid forever, so without this check
+      // the same valid orderId/paymentId/signature could be replayed from
+      // the console indefinitely to keep pushing expiryDate forward for
+      // free after paying once.
+      if (order.status === 'paid' || order.status === 'captured') {
+        console.log('[verifyRazorpayPayment] Already processed, no-op:', orderId);
+        return { success: true, alreadyProcessed: true };
+      }
+
+      const { plan, months } = order;
+      const resolved = resolvePlanAmount(plan, months);
+      if (!resolved) {
+        throw new functions.https.HttpsError('internal', 'Order has an invalid plan/months.');
+      }
+
       const batch = db.batch();
       const now = admin.firestore.FieldValue.serverTimestamp();
 
       const expiryDate = new Date();
-      expiryDate.setDate(expiryDate.getDate() + 30);
+      expiryDate.setMonth(expiryDate.getMonth() + resolved.months);
       const expiryTimestamp = admin.firestore.Timestamp.fromDate(expiryDate);
-      const amountInRupees = plan === 'royal_pro' ? 499 : 1999;
+      const amountInRupees = Math.round(resolved.amount / 100);
 
       const subRef = db.collection('subscriptions').doc();
       batch.set(subRef, {
         uid, plan, status: 'active',
-        amount: amountInRupees, currency: 'INR',
+        amount: amountInRupees, currency: 'INR', months: resolved.months,
         razorpayOrderId: orderId, razorpayPaymentId: paymentId,
         startDate: now, expiryDate: expiryTimestamp,
         createdAt: now, updatedAt: now,
       });
 
       batch.update(db.collection('users').doc(uid), {
-        plan, subscriptionId: subRef.id, expiryDate: expiryTimestamp, updatedAt: now,
+        plan, planMonths: resolved.months, subscriptionId: subRef.id,
+        expiryDate: expiryTimestamp, lastPaymentId: paymentId, updatedAt: now,
       });
 
-      batch.update(db.collection('payment_orders').doc(orderId), {
+      batch.update(orderRef, {
         status: 'paid', paymentId, verifiedAt: now,
       });
 
       await batch.commit();
-      console.log('[verifyRazorpayPayment] Subscription activated:', subRef.id, uid, plan);
+      console.log('[verifyRazorpayPayment] Subscription activated:', subRef.id, uid, plan, resolved.months + 'mo');
       return { success: true, subscriptionId: subRef.id };
     } catch (err) {
+      if (err instanceof functions.https.HttpsError) throw err;
       console.error('[verifyRazorpayPayment] Firestore batch error:', err);
       throw new functions.https.HttpsError('internal', 'Payment verified but subscription activation failed. Contact support with payment ID: ' + paymentId);
     }
@@ -305,7 +353,7 @@ exports.razorpayWebhook = functions
 
           const orderDoc = await db.collection('payment_orders').doc(orderId).get();
           if (orderDoc.exists) {
-            const { uid, plan, status } = orderDoc.data();
+            const { uid, plan, months, status } = orderDoc.data();
             const webhookAt = admin.firestore.FieldValue.serverTimestamp();
 
             if (status === 'paid' || status === 'captured') {
@@ -313,11 +361,12 @@ exports.razorpayWebhook = functions
               return res.json({ received: true });
             }
 
+            const resolved = resolvePlanAmount(plan, months);
             const expiryDate = new Date();
-            expiryDate.setDate(expiryDate.getDate() + 30);
+            expiryDate.setMonth(expiryDate.getMonth() + (resolved ? resolved.months : 1));
             const expiryTimestamp = admin.firestore.Timestamp.fromDate(expiryDate);
 
-            await db.collection('users').doc(uid).update({ plan, updatedAt: webhookAt, expiryDate: expiryTimestamp });
+            await db.collection('users').doc(uid).update({ plan, planMonths: resolved ? resolved.months : 1, updatedAt: webhookAt, expiryDate: expiryTimestamp });
             await db.collection('payment_orders').doc(orderId).update({ status: 'captured', webhookAt });
             console.log('[razorpayWebhook] payment.captured: user plan updated:', uid, plan);
           }

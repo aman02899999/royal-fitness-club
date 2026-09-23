@@ -23,16 +23,16 @@ service cloud.firestore {
     // users/{uid} - user profiles
     // Self-registration via membership code: a new user may create their own doc
     // if the membership code in the request is valid and unused.
-    // Updates are restricted — plan, role, and membershipExpiry cannot be changed by the user,
-    // except a paid plan upgrade (lastPaymentId must be present and non-empty).
+    // Updates are restricted — plan, role, membershipExpiry and expiryDate can
+    // never be changed by the client. A paid-plan upgrade is ONLY ever written
+    // by Cloud Functions (verifyRazorpayPayment / razorpayWebhook), which use
+    // the Admin SDK and bypass these rules entirely — so no client-writable
+    // "paidUpgrade" escape hatch is needed or safe to have here. (A prior
+    // version of this rule trusted a client-supplied, non-empty lastPaymentId
+    // as proof of payment, which let any authenticated user self-grant
+    // royal_pro/royal_elite with a fabricated id and an arbitrary expiry —
+    // removed.)
     match /users/{uid} {
-      // Paid upgrade: plan is a known paid tier AND a NEW payment id is set.
-      // Only in this case may plan / expiryDate move forward.
-      function paidUpgrade() {
-        return request.resource.data.plan in ['royal_pro', 'royal_elite']
-          && request.resource.data.get('lastPaymentId', '') != ''
-          && request.resource.data.lastPaymentId != resource.data.get('lastPaymentId', '');
-      }
       allow read: if request.auth != null && request.auth.uid == uid;
       // Gym-member self-registration (with membership code)
       allow create: if request.auth != null && request.auth.uid == uid
@@ -53,15 +53,15 @@ service cloud.firestore {
         && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)
         && request.resource.data.get('gymMember', false) == resource.data.get('gymMember', false)
         && request.resource.data.get('joinDate', null) == resource.data.get('joinDate', null)
-        // pro expiry can only move with a real new payment
-        && (request.resource.data.get('expiryDate', null) == resource.data.get('expiryDate', null)
-            || paidUpgrade())
+        // plan / expiryDate / lastPaymentId / subscriptionId are server-only —
+        // a client may never move them, forward or otherwise. Downgrading
+        // yourself to 'free' is harmless and still allowed.
+        && request.resource.data.get('expiryDate', null) == resource.data.get('expiryDate', null)
+        && request.resource.data.get('lastPaymentId', null) == resource.data.get('lastPaymentId', null)
+        && request.resource.data.get('subscriptionId', null) == resource.data.get('subscriptionId', null)
         && (
-          // No plan change — general profile update
           request.resource.data.get('plan', 'free') == resource.data.get('plan', 'free')
-          // Downgrade to free allowed
           || request.resource.data.get('plan', 'free') == 'free'
-          || paidUpgrade()
         );
       allow read, write: if isAdmin();
 
@@ -113,9 +113,18 @@ service cloud.firestore {
     }
 
     // global_analytics/{eventName} - aggregated event counters (admin read, auth write)
+    // Restricted to the exact {count, lastSeen} shape the client actually
+    // writes, with count only ever moving up by exactly 1 per write —
+    // previously any authenticated user could overwrite or wipe the whole
+    // document with arbitrary content.
     match /global_analytics/{eventName} {
       allow read: if isAdmin();
-      allow write: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['count', 'lastSeen'])
+        && request.resource.data.count == 1;
+      allow update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['count', 'lastSeen'])
+        && request.resource.data.count == resource.data.get('count', 0) + 1;
     }
 
     // pending_payments/{orderId} - Razorpay payment records
@@ -229,24 +238,47 @@ service cloud.firestore {
         && (request.auth.uid == uid
             || request.auth.uid == resource.data.referrerUid
             || isAdmin());
+      // referrerUid must be the REAL owner of refCode (looked up server-side,
+      // not trusted from the client) and self-referral is blocked here too —
+      // previously any authenticated user could fabricate an arbitrary
+      // referrerUid with no real code at all and farm the signup bonus below.
       allow create: if request.auth != null && request.auth.uid == uid
         && request.resource.data.get('purchaseBonusPaid', false) == false
-        && request.resource.data.get('signupBonusPaid', false) == false;
-      allow update: if request.auth != null
+        && request.resource.data.get('signupBonusPaid', false) == false
+        && request.resource.data.referrerUid != request.auth.uid
+        && request.resource.data.referrerUid ==
+             get(/databases/$(database)/documents/ref_codes/$(request.resource.data.refCode)).data.uid;
+      // Only the referred member (doc owner) may update their own referral
+      // record — previously any authenticated user could flip another
+      // member's flags, either to grief a real referral or (combined with
+      // the old rules) to help stage a credit. purchaseBonusPaid may only
+      // flip true if this same member's own account currently holds a paid
+      // plan, so the ₹200 bonus can no longer be triggered without a real
+      // purchase.
+      allow update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.referrerUid == resource.data.referrerUid
         && request.resource.data.refCode == resource.data.refCode
         // one-way flags: true can never go back to false (blocks replay)
         && !(resource.data.get('signupBonusPaid', false) == true
              && request.resource.data.get('signupBonusPaid', false) == false)
         && !(resource.data.get('purchaseBonusPaid', false) == true
-             && request.resource.data.get('purchaseBonusPaid', false) == false);
+             && request.resource.data.get('purchaseBonusPaid', false) == false)
+        && (request.resource.data.get('purchaseBonusPaid', false) == resource.data.get('purchaseBonusPaid', false)
+            || get(/databases/$(database)/documents/users/$(uid)).data.plan in ['royal_pro', 'royal_elite']);
       allow delete: if isAdmin();
     }
 
     // wallets/{uid} - Tiger wallet balances (cross-device sync)
-    // Owner: reads freely; debits freely; CREDITS capped at +20 per write
-    // (daily login +5, referral welcome +20) so a user cannot inflate their
-    // own cloud balance from the console.
+    // Owner: reads only. The client never writes its own wallet doc — daily
+    // login / welcome / challenge bonuses live purely in localStorage and
+    // are never pushed to Firestore, so the "real" cloud balance here is
+    // exactly what redeem_requests pays out against. A previous "owner can
+    // credit up to +20 per write" rule was unused dead code AND a live
+    // exploit: nothing caps the NUMBER of writes, so it let any
+    // authenticated user mint unlimited cloud balance by calling update()
+    // in a loop from devtools, then cash out via redeem_requests. Removed —
+    // only the two verified third-party referral credits below, and admin,
+    // may ever write this collection.
     // Third parties: ONLY the referred member may credit THEIR referrer,
     // with the exact bonus amount, and only in the same atomic batch that
     // flips the corresponding one-way paid flag on their referral doc —
@@ -259,11 +291,6 @@ service cloud.firestore {
         return getAfter(/databases/$(database)/documents/referrals/$(request.auth.uid)).data;
       }
       allow read: if request.auth != null && request.auth.uid == uid;
-      // Owner writes (small client-side bonuses / debits)
-      allow create: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.get('balance', 0) <= 20;
-      allow update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.get('balance', 0) <= resource.data.get('balance', 0) + 20;
       // Referral credits from the referred member
       allow create: if request.auth != null && request.auth.uid != uid
         && payerRef().referrerUid == uid
@@ -293,11 +320,23 @@ service cloud.firestore {
 
     // redeem_requests/{id} - UPI payout requests
     // Owners can create their own requests; admin manages fulfillment.
+    // The requested amount must not exceed the member's real cloud wallet
+    // balance — previously only a >=500 floor was enforced, so a forged
+    // localStorage balance could be used to submit a payout request for far
+    // more than the member actually earned.
     match /redeem_requests/{id} {
       allow create: if request.auth != null
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.amount >= 500;
+        && request.resource.data.amount >= 500
+        && request.resource.data.amount <=
+             get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.get('balance', 0);
       allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // exit_leads/{id} - exit-intent popup email captures
+    match /exit_leads/{id} {
+      allow create: if true;
       allow read, update, delete: if isAdmin();
     }
   }
