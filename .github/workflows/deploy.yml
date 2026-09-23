@@ -63,8 +63,19 @@ jobs:
             echo "APK fetched: $(du -sh royal-fitness-club.apk | cut -f1)" || \
             echo "::warning::No android-latest release asset found — site deploys without the APK"
 
+      # A Hosting-specific problem (e.g. exceeding the free storage quota,
+      # HTTP 429) must not block the steps below — Firestore/Storage rules
+      # and Cloud Functions deploy against entirely separate quotas and can
+      # be security-critical on their own (a rules-only fix, for instance).
+      # Previously this step had no continue-on-error, so a single Hosting
+      # failure silently skipped every step after it, including rules.
       - name: Deploy Hosting
-        run: firebase deploy --only hosting --project royal-fitness-club-7adc1
+        continue-on-error: true
+        run: |
+          if ! firebase deploy --only hosting --project royal-fitness-club-7adc1; then
+            echo "::warning title=Hosting NOT deployed::index.html/sw.js were not published — check Firebase Hosting storage quota (Console > Hosting > manage releases) or upgrade to Blaze. Firestore/Storage rules and Functions below still deploy independently."
+            exit 1
+          fi
 
       # Deploys both firestore.rules AND firestore.indexes.json
       - name: Deploy Firestore rules + indexes
