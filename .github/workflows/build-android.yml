@@ -45,8 +45,16 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
+      # v3's default `packages` input requests the legacy "tools" package,
+      # which Google removed from the SDK repository — every run has been
+      # failing at this step with "Failed to find package 'tools'" since
+      # (at least) prior CI history. v4 drops that default, and explicitly
+      # requesting only platform-tools here avoids relying on any version's
+      # default package list.
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android SDK components
         run: |

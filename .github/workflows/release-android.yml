@@ -11,6 +11,9 @@ on:
         required: true
         default: '2.0.0'
 
+permissions:
+  contents: write
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -49,8 +52,15 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
+      # v3's default `packages` input requests the legacy "tools" package,
+      # which Google removed from the SDK repository — this has been
+      # failing every run with "Failed to find package 'tools'". v4 drops
+      # that default, and explicitly requesting only platform-tools here
+      # avoids relying on any version's default package list.
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android SDK components
         run: |
@@ -80,7 +90,32 @@ jobs:
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/rfc-release-key.jks
 
+      # build.gradle reads RFC_VERSION_CODE/RFC_VERSION_NAME (falling back to
+      # 1 / "1.0" if unset) — this workflow never set them, so every tag or
+      # workflow_dispatch release built versionCode=1, versionName=1.0
+      # regardless of the tag/input. Two concrete failures from that: (a)
+      # Android refuses to install a release build over an existing install
+      # from build-android.yml (which DOES set a real, increasing
+      # versionCode) — "package conflicts with an existing package with a
+      # lower version code"; (b) every release-to-release build was
+      # itself indistinguishable (always 1/1.0), so there was no way to
+      # tell releases apart or update between them either.
+      # versionCode uses a large fixed offset over this workflow's own
+      # (independent, much-lower-volume) run_number so it can never collide
+      # with or regress below whatever build-android.yml already installed.
+      - name: Compute version info
+        id: ver
+        run: |
+          RAW="${{ github.event.inputs.version }}"
+          if [ -z "$RAW" ]; then RAW="${GITHUB_REF_NAME#v}"; fi
+          echo "RFC_VERSION_NAME=$RAW" >> "$GITHUB_ENV"
+          echo "RFC_VERSION_CODE=$((100000 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
+          echo "name=$RAW" >> "$GITHUB_OUTPUT"
+
       - name: Build Release APK (unsigned if no keystore)
+        env:
+          RFC_VERSION_CODE: ${{ env.RFC_VERSION_CODE }}
+          RFC_VERSION_NAME: ${{ env.RFC_VERSION_NAME }}
         run: |
           cd android
           if [ -f "app/rfc-release-key.jks" ]; then
@@ -98,7 +133,7 @@ jobs:
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: royal-fitness-club-v${{ github.event.inputs.version || github.ref_name }}-release
+          name: royal-fitness-club-v${{ steps.ver.outputs.name }}-release
           path: android/app/build/outputs/apk/release/
           retention-days: 90
 

@@ -6428,6 +6428,12 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
 
     <!-- Pane 4: Plans -->
     <div class="adm-pane" id="adm-pane-4">
+      <div style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:10px 14px;font-size:12px;color:#f59e0b;margin-bottom:14px;">
+        ⚠️ <strong>This editor does not change the live pricing page or what members are actually charged.</strong>
+        The real Free/Pro/Elite plan cards (and the amounts Razorpay charges) are fixed in code for payment-security
+        reasons — editing or deploying here only updates this reference list. To change real pricing, the plan cards
+        and Cloud Functions pricing table need to be edited directly.
+      </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
         <div style="font-size:13px;color:var(--muted);">Manage membership plans and pricing.</div>
         <button class="bsm" onclick="admOpenPlanModal(null)">+ Add Plan</button>
@@ -7531,6 +7537,20 @@ function applyUser(){
       }
     }
   }, 200);
+  // Pull admin-edited courses + course PDFs down from Firestore — these used
+  // to be saved to localStorage only, so an admin's edits/deletes never
+  // reached any other member's device even though the "Course saved!" toast
+  // implied otherwise. Same pattern as nav_control above.
+  if (typeof firebase !== 'undefined' && !isAdminUser()) {
+    setTimeout(function() {
+      firebase.firestore().collection('admin_config').doc('courses').get()
+        .then(function(d) { if (d.exists && Array.isArray(d.data().courses)) { localStorage.setItem('rfc_admin_courses', JSON.stringify(d.data().courses)); if (typeof renderCourses === 'function') renderCourses(); } })
+        .catch(function() {});
+      firebase.firestore().collection('admin_config').doc('course_pdfs').get()
+        .then(function(d) { if (d.exists && Array.isArray(d.data().pdfs)) { localStorage.setItem('rfc_admin_pdfs', JSON.stringify(d.data().pdfs)); if (typeof renderCourses === 'function') renderCourses(); } })
+        .catch(function() {});
+    }, 200);
+  }
   // Mark body as admin session for CSS targeting + programmatic gate bypass
   if (isAdminUser()) {
     document.body.classList.add('is-admin-session');
@@ -13637,6 +13657,23 @@ function getCourses() {
   return DEFAULT_COURSES;
 }
 
+// Write-through admin content to Firestore admin_config/{docId} so an
+// admin's edit/delete reaches every member's device, not just the admin's
+// own browser (localStorage alone never left the admin's own device).
+// Fire-and-forget with a toast on failure — the localStorage save already
+// succeeded by the time this is called, so a Firestore hiccup never loses
+// the admin's edit, it just doesn't propagate until the next successful
+// sync.
+async function _syncAdminConfig(docId, payload) {
+  if (typeof firebase === 'undefined') { toast('✅ Saved locally (offline — will not sync to other devices).','gold'); return; }
+  try {
+    await firebase.firestore().collection('admin_config').doc(docId)
+      .set({ ...payload, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+  } catch(e) {
+    toast('⚠️ Saved locally, but sync to other devices failed: ' + e.message, 'gold');
+  }
+}
+
 function isPurchased(courseId) {
   if (isAdminUser()) return true; // admin has full access to all courses
   if (!user) return false;
@@ -14425,6 +14462,7 @@ function admSaveCourse() {
   renderAdminPanel();
   renderCourses();
   toast('✅ Course saved!','green');
+  _syncAdminConfig('courses', { courses });
 }
 
 function adminDeleteCourse(courseId) {
@@ -14434,6 +14472,7 @@ function adminDeleteCourse(courseId) {
   renderAdminPanel();
   renderCourses();
   toast('🗑️ Course deleted.','gold');
+  _syncAdminConfig('courses', { courses });
 }
 
 function adminResetDefaults() {
@@ -14441,6 +14480,9 @@ function adminResetDefaults() {
   localStorage.removeItem('rfc_admin_courses');
   renderAdminPanel();
   renderCourses();
+  if (typeof firebase !== 'undefined') {
+    firebase.firestore().collection('admin_config').doc('courses').delete().catch(()=>{});
+  }
   toast('✅ Reset to default courses.','green');
 }
 
@@ -15721,6 +15763,7 @@ function admSavePdf() {
   renderAdmOverview();
   renderAdmCourses();
   toast('✅ PDF record saved!','green');
+  _syncAdminConfig('course_pdfs', { pdfs });
 }
 
 function admDeletePdf(pdfId) {
@@ -15731,6 +15774,7 @@ function admDeletePdf(pdfId) {
   renderAdmOverview();
   renderAdmCourses();
   toast('🗑️ PDF deleted.','gold');
+  _syncAdminConfig('course_pdfs', { pdfs });
 }
 
 // ─── SITE SETTINGS ─────────────────────────────────────────────────────────
@@ -15882,12 +15926,18 @@ function admPlanToggleActive(idx) {
 }
 
 async function admDeployPlans() {
+  // NOTE: this saves to a reference-only admin_config/plans doc that nothing
+  // in the member-facing app reads — the real pricing page (#plans screen)
+  // is static HTML and the real charged amounts live in Cloud Functions, both
+  // deliberately independent of client/admin-editable data (see the payment
+  // security fixes). This used to say "Plans deployed to all members!",
+  // which was never true — nothing was ever listening on the other end.
   const plans = getAdminPlans();
   if (typeof firebase !== 'undefined') {
     try {
       await firebase.firestore().collection('admin_config').doc('plans')
         .set({ plans, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-      toast('🚀 Plans deployed to all members!','green');
+      toast('✅ Saved to reference list (does not affect the live pricing page — see note above).','gold');
     } catch(e) { toast('Saved locally (Firebase: '+e.message+')','gold'); }
   } else {
     toast('✅ Plans saved locally.','green');
