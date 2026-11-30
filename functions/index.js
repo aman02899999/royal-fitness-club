@@ -225,9 +225,9 @@ exports.createPDFOrder = functions
     }
 
     const uid = context.auth.uid;
-    const itemId = data.itemId || 'anabolic_full_guide';
+    const itemId = data?.itemId ?? 'anabolic_full_guide';
 
-    if (!PDF_CATALOG[itemId]) {
+    if (typeof itemId !== 'string' || !Object.hasOwn(PDF_CATALOG, itemId)) {
       throw new functions.https.HttpsError('invalid-argument', `Unknown product: ${itemId}`);
     }
     const { amount } = PDF_CATALOG[itemId];
@@ -266,49 +266,75 @@ exports.createPDFOrder = functions
 // ---------------------------------------------------------------------------
 // recordPDFPurchase — HTTPS Callable
 // ---------------------------------------------------------------------------
+function validSignature(message, signature, secret) {
+  if (typeof signature !== 'string' || !/^[a-f0-9]{64}$/i.test(signature)) return false;
+  const expected = crypto.createHmac('sha256', secret).update(message).digest();
+  return crypto.timingSafeEqual(expected, Buffer.from(signature, 'hex'));
+}
+
+async function fulfillPDFOrder(db, orderRef, { uid, itemId, paymentId, capturedPayment }) {
+  return db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(orderRef);
+    const order = snapshot.data();
+    if (!order || order.type !== 'pdf_purchase' || order.uid !== uid || order.itemId !== itemId) {
+      throw new functions.https.HttpsError('permission-denied', 'Payment order does not match this purchase.');
+    }
+
+    if (capturedPayment.amount !== order.amount || capturedPayment.currency !== order.currency) {
+      throw new functions.https.HttpsError('failed-precondition', 'Captured payment does not match the order total.');
+    }
+
+    if (order.status === 'paid') {
+      if (order.paymentId === paymentId) return;
+      throw new functions.https.HttpsError('already-exists', 'This order has already been fulfilled.');
+    }
+
+    const purchaseRef = db.collection('pdf_purchases').doc(uid).collection('items').doc(itemId);
+    const purchase = await transaction.get(purchaseRef);
+    const now = admin.firestore.FieldValue.serverTimestamp();
+
+    if (!purchase.exists) {
+      transaction.set(purchaseRef, {
+        uid, itemId, orderId: orderRef.id, paymentId, amount: order.amount / 100,
+        currency: order.currency, purchasedAt: now,
+      });
+    }
+    transaction.update(orderRef, { status: 'paid', paymentId, verifiedAt: now });
+  });
+}
+
 exports.recordPDFPurchase = functions
-  .runWith({ secrets: [RZP_KEY_SECRET] })
+  .runWith({ secrets: [RZP_KEY_ID, RZP_KEY_SECRET] })
   .https.onCall(async (data, context) => {
     if (!context.auth) {
       throw new functions.https.HttpsError('unauthenticated', 'You must be logged in.');
     }
 
-    const { orderId, paymentId, signature } = data;
-    const itemId = data.itemId || 'anabolic_full_guide';
-    const uid = context.auth.uid;
-
-    if (!PDF_CATALOG[itemId]) {
-      throw new functions.https.HttpsError('invalid-argument', `Unknown product: ${itemId}`);
-    }
-    if (!orderId || !paymentId || !signature) {
-      throw new functions.https.HttpsError('invalid-argument', 'orderId, paymentId, and signature are all required.');
-    }
-
-    const expectedSig = crypto
-      .createHmac('sha256', RZP_KEY_SECRET.value())
-      .update(`${orderId}|${paymentId}`)
-      .digest('hex');
-
-    if (expectedSig !== signature) {
-      console.warn('[recordPDFPurchase] Signature mismatch — orderId:', orderId);
-      throw new functions.https.HttpsError('invalid-argument', 'Payment signature verification failed.');
+    const { orderId, paymentId, signature, itemId = 'anabolic_full_guide' } = data || {};
+    if (typeof itemId !== 'string' || !Object.hasOwn(PDF_CATALOG, itemId) ||
+        typeof orderId !== 'string' || !/^order_[a-zA-Z0-9]+$/.test(orderId) ||
+        typeof paymentId !== 'string' || !/^pay_[a-zA-Z0-9]+$/.test(paymentId)) {
+      throw new functions.https.HttpsError('invalid-argument', 'A valid product, order and payment ID are required.');
     }
 
     const db = admin.firestore();
-    const now = admin.firestore.FieldValue.serverTimestamp();
-    const batch = db.batch();
-    const amountRupees = Math.round(PDF_CATALOG[itemId].amount / 100);
+    const orderRef = db.collection('payment_orders').doc(orderId);
+    const uid = context.auth.uid;
+    const order = (await orderRef.get()).data();
+    if (!order || order.type !== 'pdf_purchase' || order.uid !== uid || order.itemId !== itemId) {
+      throw new functions.https.HttpsError('permission-denied', 'Payment order does not match this purchase.');
+    }
+    if (!validSignature(`${orderRef.id}|${paymentId}`, signature, RZP_KEY_SECRET.value())) {
+      throw new functions.https.HttpsError('invalid-argument', 'Payment signature verification failed.');
+    }
+    if (order.status === 'paid' && order.paymentId === paymentId) return { success: true };
 
-    batch.set(
-      db.collection('pdf_purchases').doc(uid).collection('items').doc(itemId),
-      { uid, itemId, orderId, paymentId, amount: amountRupees, currency: 'INR', purchasedAt: now }
-    );
-    batch.update(db.collection('payment_orders').doc(orderId), {
-      status: 'paid', paymentId, verifiedAt: now,
-    });
+    const payment = await getRazorpay().payments.fetch(paymentId);
+    if (payment.order_id !== orderRef.id || payment.status !== 'captured') {
+      throw new functions.https.HttpsError('failed-precondition', 'Payment is awaiting capture. Check your library shortly.');
+    }
 
-    await batch.commit();
-    console.log('[recordPDFPurchase] PDF purchased:', uid, itemId, paymentId);
+    await fulfillPDFOrder(db, orderRef, { uid, itemId, paymentId, capturedPayment: payment });
     return { success: true };
   });
 
@@ -324,19 +350,9 @@ exports.razorpayWebhook = functions
       const webhookSecret = RZP_WEBHOOK_SECRET.value();
       const incomingSignature = req.headers['x-razorpay-signature'];
 
-      if (webhookSecret) {
-        if (!incomingSignature) {
-          console.warn('[razorpayWebhook] Missing x-razorpay-signature header');
-          return res.status(400).send('Missing signature header');
-        }
-        const hmac = crypto
-          .createHmac('sha256', webhookSecret)
-          .update(JSON.stringify(req.body))
-          .digest('hex');
-        if (hmac !== incomingSignature) {
-          console.warn('[razorpayWebhook] Invalid webhook signature');
-          return res.status(400).send('Invalid signature');
-        }
+      if (!webhookSecret || !Buffer.isBuffer(req.rawBody) ||
+          !validSignature(req.rawBody, incomingSignature, webhookSecret)) {
+        return res.status(400).send('Invalid signature');
       }
 
       const event = req.body.event;
@@ -353,7 +369,23 @@ exports.razorpayWebhook = functions
 
           const orderDoc = await db.collection('payment_orders').doc(orderId).get();
           if (orderDoc.exists) {
-            const { uid, plan, months, status } = orderDoc.data();
+            const order = orderDoc.data();
+            const { uid, plan, months, status } = order;
+            if (order.type === 'pdf_purchase') {
+              if (paymentEntity.status !== 'captured' || !paymentEntity.id) {
+                return res.status(400).send('Invalid captured payment');
+              }
+              try {
+                await fulfillPDFOrder(db, orderDoc.ref, {
+                  uid, itemId: order.itemId, paymentId: paymentEntity.id, capturedPayment: paymentEntity,
+                });
+              } catch (err) {
+                console.error('[razorpayWebhook] PDF fulfillment failed:', orderId, err);
+                if (err instanceof functions.https.HttpsError) return res.status(400).send('Invalid PDF payment');
+                return res.status(500).send('PDF fulfillment unavailable');
+              }
+              return res.json({ received: true });
+            }
             const webhookAt = admin.firestore.FieldValue.serverTimestamp();
 
             if (status === 'paid' || status === 'captured') {
@@ -373,10 +405,15 @@ exports.razorpayWebhook = functions
         } else if (event === 'payment.failed') {
           const orderId = paymentEntity?.order_id;
           if (orderId) {
-            await db.collection('payment_orders').doc(orderId).update({
-              status: 'failed',
-              failureReason: paymentEntity?.error_description || 'Unknown error',
-              webhookAt: admin.firestore.FieldValue.serverTimestamp(),
+            const orderRef = db.collection('payment_orders').doc(orderId);
+            await db.runTransaction(async (transaction) => {
+              const order = (await transaction.get(orderRef)).data();
+              if (!order || order.status === 'paid' || order.status === 'captured') return;
+              transaction.update(orderRef, {
+                status: 'failed',
+                failureReason: paymentEntity?.error_description || 'Unknown error',
+                webhookAt: admin.firestore.FieldValue.serverTimestamp(),
+              });
             });
           }
         } else if (event === 'subscription.cancelled') {
