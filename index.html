@@ -6162,7 +6162,7 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
           <div class="pshop-bndl-orig">₹598</div>
           <div class="pshop-bndl-save">25% OFF</div>
         </div>
-        <button class="pshop-bndl-btn" id="pshop-bndl-duo-btn" onclick="buyBundle('duo')">🛒 GET DUO BUNDLE</button>
+        <button class="pshop-bndl-btn" id="pshop-bndl-duo-btn" disabled>CHECKOUT UNAVAILABLE</button>
         <div class="pshop-bndl-owned" id="pshop-bndl-duo-owned">✅ Bundle Unlocked — Download Below</div>
       </div>
       <!-- Anabolic Bundle -->
@@ -6176,7 +6176,7 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
           <div class="pshop-bndl-orig">₹2,245</div>
           <div class="pshop-bndl-save">55% OFF</div>
         </div>
-        <button class="pshop-bndl-btn" id="pshop-bndl-anabolic-btn" onclick="buyBundle('anabolic')">🛒 GET ANABOLIC BUNDLE</button>
+        <button class="pshop-bndl-btn" id="pshop-bndl-anabolic-btn" disabled>CHECKOUT UNAVAILABLE</button>
         <div class="pshop-bndl-owned" id="pshop-bndl-anabolic-owned">✅ Bundle Unlocked — Download Below</div>
       </div>
       <!-- Library Bundle -->
@@ -6190,7 +6190,7 @@ h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;lett
           <div class="pshop-bndl-orig">₹7,494</div>
           <div class="pshop-bndl-save">73% OFF</div>
         </div>
-        <button class="pshop-bndl-btn" id="pshop-bndl-library-btn" onclick="buyBundle('library')">🛒 GET FULL LIBRARY</button>
+        <button class="pshop-bndl-btn" id="pshop-bndl-library-btn" disabled>CHECKOUT UNAVAILABLE</button>
         <div class="pshop-bndl-owned" id="pshop-bndl-library-owned">✅ Library Unlocked — Download Below</div>
       </div>
     </div>
@@ -7310,6 +7310,7 @@ function initUser(){
       const hadUser=!!user;
       user=null;isPro=false;
       localStorage.removeItem('bm_user');localStorage.removeItem('bm_pro');
+      initPDFStore();
       if(hadUser){$('upill').classList.remove('on');$('ppro').classList.remove('on');$('navlbtn').style.display='block';$('tracker').classList.remove('pro-on');if($('navtr'))$('navtr').style.display='none';}
       // No auto-popup on first load — user can browse freely
     }
@@ -7848,6 +7849,7 @@ $('btnlo').addEventListener('click',async function(){
   $('rescont').style.display='none';
   if($('emptyst2'))$('emptyst2').style.display='flex';
   if(typeof renderCourses==='function')renderCourses();
+  initPDFStore();
   toast('Logged out successfully.');
 });
 async function logout(){
@@ -10742,59 +10744,54 @@ async function activateElite() {
 }
 
 // ── PDF KNOWLEDGE STORE ──
-// Set each URL to the Google Drive direct download link:
-// 1. Upload PDF → Share → Anyone with link → Copy link
-// 2. Extract the file ID from: https://drive.google.com/file/d/FILE_ID/view
-// 3. Format: https://drive.google.com/uc?export=download&id=FILE_ID
+// Existing public guide paths. New paid products require private fulfillment.
 const ANABOLIC_PDF_URL = '/generated_pdfs/00_Anabolic_Full_Guide.pdf';
 const FITNESS_MINDSET_PDF_URL = '/generated_pdfs/00_Fitness_Mindset_Guidance.pdf';
 
 // Product catalog — mirrors server-side PDF_CATALOG in functions/index.js
+const PDF_CHECKOUT_IDS = new Set(['anabolic_full_guide', 'fitness_mindset']);
+let verifiedPdfUid = null;
+let verifiedPdfIds = new Set();
+let pdfPurchaseLoad = 0;
+let pdfCheckoutActive = false;
+
 const PDF_PRODUCTS = {
   anabolic_full_guide: {
     desc: 'Anabolic Full Guide — Complete PDF',
     amount: 29900,
     theme: '#e8001d',
-    localKey: 'bm_pdf_anabolic',
-    buyBtnId: 'pdf-buy-btn',
-    dlBtnId: 'pdf-download-btn',
-    badgeId: 'pdf-purchased-badge',
     getUrl: ()=>ANABOLIC_PDF_URL,
   },
   fitness_mindset: {
     desc: 'Fitness & Mindset Guidance — Complete PDF',
     amount: 29900,
     theme: '#0066cc',
-    localKey: 'bm_pdf_fitness',
-    buyBtnId: 'fm-buy-btn',
-    dlBtnId: 'fm-download-btn',
-    badgeId: 'fm-purchased-badge',
     getUrl: ()=>FITNESS_MINDSET_PDF_URL,
   },
   // ── 15 generated expert guides ──
-  pdf_01:{desc:'Advanced Cutting Cycle 12-Week Protocol',amount:29900,theme:'#e8001d',localKey:'bm_pdf_01',getUrl:()=>'/generated_pdfs/01_Advanced_Cutting_Cycle_12Weeks.pdf'},
-  pdf_02:{desc:'Advanced Bulking Cycle with Peptides',amount:29900,theme:'#7c3aed',localKey:'bm_pdf_02',getUrl:()=>'/generated_pdfs/02_Advanced_Bulking_Cycle_with_Peptides.pdf'},
-  pdf_03:{desc:'Beginner Steroid Cycle Full Guide',amount:29900,theme:'#e8001d',localKey:'bm_pdf_03',getUrl:()=>'/generated_pdfs/03_Beginner_Steroid_Cycle_Full_Guide.pdf'},
-  pdf_04:{desc:'30-Day Keto Indian Vegetarian Plan',amount:24900,theme:'#16a34a',localKey:'bm_pdf_04',getUrl:()=>'/generated_pdfs/04_30Day_Keto_Indian_Vegetarian_Plan.pdf'},
-  pdf_05:{desc:'Female Vegetarian Weight Loss Plan',amount:24900,theme:'#db2777',localKey:'bm_pdf_05',getUrl:()=>'/generated_pdfs/05_Female_Vegetarian_Weight_Loss_Plan.pdf'},
-  pdf_06:{desc:'Complete Peptide Protocol Bible',amount:34900,theme:'#7c3aed',localKey:'bm_pdf_06',getUrl:()=>'/generated_pdfs/06_Complete_Peptide_Protocol_Bible.pdf'},
-  pdf_07:{desc:'SARMs Complete Scientific Handbook',amount:34900,theme:'#7c3aed',localKey:'bm_pdf_07',getUrl:()=>'/generated_pdfs/07_SARMs_Complete_Scientific_Handbook.pdf'},
-  pdf_08:{desc:'TRT & Hormone Optimization Guide',amount:34900,theme:'#d97706',localKey:'bm_pdf_08',getUrl:()=>'/generated_pdfs/08_TRT_Hormone_Optimization_Guide.pdf'},
-  pdf_09:{desc:'Science of Muscle Hypertrophy',amount:29900,theme:'#7c3aed',localKey:'bm_pdf_09',getUrl:()=>'/generated_pdfs/09_Science_of_Muscle_Hypertrophy.pdf'},
-  pdf_10:{desc:'Ultimate Fat Loss Masterclass',amount:29900,theme:'#e8001d',localKey:'bm_pdf_10',getUrl:()=>'/generated_pdfs/10_Ultimate_Fat_Loss_Masterclass.pdf'},
-  pdf_11:{desc:"Women's Complete Body Transformation",amount:24900,theme:'#db2777',localKey:'bm_pdf_11',getUrl:()=>'/generated_pdfs/11_Womens_Complete_Body_Transformation.pdf'},
-  pdf_12:{desc:'Indian Bodybuilder Nutrition Bible',amount:29900,theme:'#16a34a',localKey:'bm_pdf_12',getUrl:()=>'/generated_pdfs/12_Indian_Bodybuilder_Nutrition_Bible.pdf'},
-  pdf_13:{desc:'Pre-Workout Optimization Guide',amount:19900,theme:'#9333ea',localKey:'bm_pdf_13',getUrl:()=>'/generated_pdfs/13_PreWorkout_Optimization_Guide.pdf'},
-  pdf_14:{desc:'Natural Testosterone Optimization',amount:29900,theme:'#d97706',localKey:'bm_pdf_14',getUrl:()=>'/generated_pdfs/14_Natural_Testosterone_Optimization.pdf'},
-  pdf_15:{desc:'Recovery, Sleep & CNS Restoration',amount:19900,theme:'#0284c7',localKey:'bm_pdf_15',getUrl:()=>'/generated_pdfs/15_Recovery_Sleep_CNS_Restoration.pdf'},
+  pdf_01:{desc:'Advanced Cutting Cycle 12-Week Protocol',amount:29900,theme:'#e8001d',getUrl:()=>'/generated_pdfs/01_Advanced_Cutting_Cycle_12Weeks.pdf'},
+  pdf_02:{desc:'Advanced Bulking Cycle with Peptides',amount:29900,theme:'#7c3aed',getUrl:()=>'/generated_pdfs/02_Advanced_Bulking_Cycle_with_Peptides.pdf'},
+  pdf_03:{desc:'Beginner Steroid Cycle Full Guide',amount:29900,theme:'#e8001d',getUrl:()=>'/generated_pdfs/03_Beginner_Steroid_Cycle_Full_Guide.pdf'},
+  pdf_04:{desc:'30-Day Keto Indian Vegetarian Plan',amount:24900,theme:'#16a34a',getUrl:()=>'/generated_pdfs/04_30Day_Keto_Indian_Vegetarian_Plan.pdf'},
+  pdf_05:{desc:'Female Vegetarian Weight Loss Plan',amount:24900,theme:'#db2777',getUrl:()=>'/generated_pdfs/05_Female_Vegetarian_Weight_Loss_Plan.pdf'},
+  pdf_06:{desc:'Complete Peptide Protocol Bible',amount:34900,theme:'#7c3aed',getUrl:()=>'/generated_pdfs/06_Complete_Peptide_Protocol_Bible.pdf'},
+  pdf_07:{desc:'SARMs Complete Scientific Handbook',amount:34900,theme:'#7c3aed',getUrl:()=>'/generated_pdfs/07_SARMs_Complete_Scientific_Handbook.pdf'},
+  pdf_08:{desc:'TRT & Hormone Optimization Guide',amount:34900,theme:'#d97706',getUrl:()=>'/generated_pdfs/08_TRT_Hormone_Optimization_Guide.pdf'},
+  pdf_09:{desc:'Science of Muscle Hypertrophy',amount:29900,theme:'#7c3aed',getUrl:()=>'/generated_pdfs/09_Science_of_Muscle_Hypertrophy.pdf'},
+  pdf_10:{desc:'Ultimate Fat Loss Masterclass',amount:29900,theme:'#e8001d',getUrl:()=>'/generated_pdfs/10_Ultimate_Fat_Loss_Masterclass.pdf'},
+  pdf_11:{desc:"Women's Complete Body Transformation",amount:24900,theme:'#db2777',getUrl:()=>'/generated_pdfs/11_Womens_Complete_Body_Transformation.pdf'},
+  pdf_12:{desc:'Indian Bodybuilder Nutrition Bible',amount:29900,theme:'#16a34a',getUrl:()=>'/generated_pdfs/12_Indian_Bodybuilder_Nutrition_Bible.pdf'},
+  pdf_13:{desc:'Pre-Workout Optimization Guide',amount:19900,theme:'#9333ea',getUrl:()=>'/generated_pdfs/13_PreWorkout_Optimization_Guide.pdf'},
+  pdf_14:{desc:'Natural Testosterone Optimization',amount:29900,theme:'#d97706',getUrl:()=>'/generated_pdfs/14_Natural_Testosterone_Optimization.pdf'},
+  pdf_15:{desc:'Recovery, Sleep & CNS Restoration',amount:19900,theme:'#0284c7',getUrl:()=>'/generated_pdfs/15_Recovery_Sleep_CNS_Restoration.pdf'},
   // ── Anabolic Series (Vol 16–20) ──
-  pdf_16:{desc:'Beginner Anabolic Cycle Complete Guide',amount:39900,theme:'#16a34a',localKey:'bm_pdf_16',getUrl:()=>'/generated_pdfs/16_Beginner_Anabolic_Cycle_Complete_Guide.pdf'},
-  pdf_17:{desc:'Intermediate Anabolic Cycle Blueprint',amount:49900,theme:'#4f46e5',localKey:'bm_pdf_17',getUrl:()=>'/generated_pdfs/17_Intermediate_Anabolic_Cycle_Blueprint.pdf'},
-  pdf_18:{desc:'Advanced Anabolic Cycle Mastery',amount:59900,theme:'#dc2626',localKey:'bm_pdf_18',getUrl:()=>'/generated_pdfs/18_Advanced_Anabolic_Cycle_Mastery.pdf'},
-  pdf_19:{desc:'PCT Post Cycle Therapy Complete Bible',amount:39900,theme:'#0891b2',localKey:'bm_pdf_19',getUrl:()=>'/generated_pdfs/19_PCT_Post_Cycle_Therapy_Complete_Bible.pdf'},
-  pdf_20:{desc:'Anabolic Cycle Nutrition & Supplementation Bible',amount:44900,theme:'#ea580c',localKey:'bm_pdf_20',getUrl:()=>'/generated_pdfs/20_Anabolic_Cycle_Nutrition_Supplementation_Bible.pdf'},
-  yoga_guide:{desc:'Yoga Complete Guide — 50+ Poses with Step-by-Step Instructions',amount:29900,theme:'#7c3aed',localKey:'bm_pdf_yoga',getUrl:()=>'/generated_pdfs/yoga_complete_guide.pdf'},
-  meditation_guide:{desc:'Meditation Science Guide — 9 Stages · 8 Types · Complete Roadmap',amount:29900,theme:'#4f46e5',localKey:'bm_pdf_meditation',getUrl:()=>'/generated_pdfs/meditation_science_guide.pdf'},
+  pdf_16:{desc:'Beginner Anabolic Cycle Complete Guide',amount:39900,theme:'#16a34a',getUrl:()=>'/generated_pdfs/16_Beginner_Anabolic_Cycle_Complete_Guide.pdf'},
+  pdf_17:{desc:'Intermediate Anabolic Cycle Blueprint',amount:49900,theme:'#4f46e5',getUrl:()=>'/generated_pdfs/17_Intermediate_Anabolic_Cycle_Blueprint.pdf'},
+  pdf_18:{desc:'Advanced Anabolic Cycle Mastery',amount:59900,theme:'#dc2626',getUrl:()=>'/generated_pdfs/18_Advanced_Anabolic_Cycle_Mastery.pdf'},
+  pdf_19:{desc:'PCT Post Cycle Therapy Complete Bible',amount:39900,theme:'#0891b2',getUrl:()=>'/generated_pdfs/19_PCT_Post_Cycle_Therapy_Complete_Bible.pdf'},
+  pdf_20:{desc:'Anabolic Cycle Nutrition & Supplementation Bible',amount:44900,theme:'#ea580c',getUrl:()=>'/generated_pdfs/20_Anabolic_Cycle_Nutrition_Supplementation_Bible.pdf'},
+  yoga_guide:{desc:'Yoga Complete Guide — 50+ Poses with Step-by-Step Instructions',amount:29900,theme:'#7c3aed',getUrl:()=>'/generated_pdfs/yoga_complete_guide.pdf'},
+  meditation_guide:{desc:'Meditation Science Guide — 9 Stages · 8 Types · Complete Roadmap',amount:29900,theme:'#4f46e5',getUrl:()=>'/generated_pdfs/meditation_science_guide.pdf'},
 };
 
 // ── PDF CATALOG DATA ──────────────────────────────────────────────────────
@@ -10917,7 +10914,7 @@ function renderPDFShop(){
         '</div>' +
         (owned
           ? '<a class="pshop-card-dl" href="' + (url || '#') + '" ' + (url ? 'download target="_blank"' : '') + '>📥 DOWNLOAD</a>'
-          : '<button class="pshop-card-btn" style="background:linear-gradient(135deg,' + tc + ',' + tc + 'cc);" onclick="buyCatalogPDF(\'' + p.id + '\',\'' + p.title.replace(/'/g,"\\'") + '\',' + (p.price * 100) + ')">📥 BUY ₹' + p.price + '</button>'
+          : '<button class="pshop-card-btn" disabled>CHECKOUT UNAVAILABLE</button>'
         ) +
       '</div>' +
     '</div>';
@@ -11015,7 +11012,7 @@ function renderCatalog(){
         </div>
         ${owned
           ? `<a class="pcc-dl" href="${url||'#'}" ${url?'download target="_blank"':''}>📥 DOWNLOAD PDF</a>`
-          : `<button class="pcc-buy" style="background:linear-gradient(135deg,${tc},${tc}cc);" onclick="buyCatalogPDF('${p.id}','${p.title}',${p.price*100})">📥 BUY — ₹${p.price}</button>`
+          : '<button class="pcc-buy" disabled>CHECKOUT UNAVAILABLE</button>'
         }
       </div>
     </div>`;
@@ -11023,10 +11020,7 @@ function renderCatalog(){
 }
 
 function isOwnedPDF(id){
-  const p=PDF_PRODUCTS[id];
-  if(!p)return false;
-  try{const d=JSON.parse(localStorage.getItem(p.localKey)||'null');if(d&&d.purchased)return true;}catch(e){}
-  return false;
+  return !!user && verifiedPdfUid === user.uid && verifiedPdfIds.has(id);
 }
 
 function filterCatalog(cat,btn){
@@ -11037,92 +11031,24 @@ function filterCatalog(cat,btn){
   });
 }
 
-async function buyCatalogPDF(productId,title,amountPaise){
-  if(!user){toast('Please log in first!','gold');forceLogin();return;}
-  if(isAdminUser()){toast('✅ Admin: All PDFs are freely accessible — no payment required.','green');return;}
-  const prod=PDF_PRODUCTS[productId];
-  if(!prod){toast('Product not found.','gold');return;}
-  try{
-    toast('Preparing secure checkout...','gold');
-    await _loadRzp();
-    let orderData={orderId:null,keyId:'rzp_live_SzivmCT3vTvTAK',amount:amountPaise,currency:'INR'};
-    try{
-      const r=await firebase.functions().httpsCallable('createPDFOrder')({itemId:productId});
-      orderData={...orderData,...r.data};
-    }catch(cfErr){console.warn('[buyCatalogPDF] createPDFOrder unavailable:',cfErr.message);}
-    const rzp=new Razorpay({
-      key:orderData.keyId,
-      amount:orderData.amount,
-      currency:orderData.currency,
-      order_id:orderData.orderId||undefined,
-      name:'Royal Fitness Club',
-      description:title+' — PDF Guide',
-      prefill:{name:user.name||'',email:user.email||'',contact:user.phone||''},
-      theme:{color:prod.theme||'#7c3aed'},
-      handler:async function(resp){
-        window._trackEvent('purchase','pdf_catalog',productId,(prod.amount||0)/100);
-        localStorage.setItem(prod.localKey,JSON.stringify({purchased:true,date:new Date().toISOString(),pid:resp.razorpay_payment_id||''}));
-        renderCatalog(); // refresh cards to show download buttons
-        toast('📥 Payment successful! Your guide is ready to download.','gold');
-        if(resp.razorpay_order_id&&resp.razorpay_payment_id&&resp.razorpay_signature){
-          try{
-            await firebase.functions().httpsCallable('recordPDFPurchase')({
-              orderId:resp.razorpay_order_id,
-              paymentId:resp.razorpay_payment_id,
-              signature:resp.razorpay_signature,
-              itemId:productId,
-            });
-          }catch(e){/* offline — localStorage owns it */}
-        }
-      },
-    });
-    rzp.on('payment.failed',()=>toast('Payment failed — please try again.','gold'));
-    rzp.open();
-  }catch(err){
-    console.error('[buyCatalogPDF]',err);
-    toast('Payment setup failed. Please try again.','fire');
-  }
-}
-
-function showPDFPurchased(productId){
-  const prod=PDF_PRODUCTS[productId];
-  if(!prod)return;
-  const bb=$(prod.buyBtnId),db=$(prod.dlBtnId),pb=$(prod.badgeId);
-  if(bb)bb.style.display='none';
-  const url=prod.getUrl();
-  if(db){
-    if(url){db.href=url;db.style.display='flex';}
-    else db.style.display='none';
-  }
-  if(pb){
-    if(!url)pb.innerHTML='✅ Purchased! Visit the gym counter or check your email for the download link.';
-    pb.style.display='flex';
-  }
-}
-
 async function initPDFStore(){
-  renderCatalog();
-  initBundles();
-  // localStorage fast-path
-  for(const [id,prod] of Object.entries(PDF_PRODUCTS)){
-    const p=JSON.parse(localStorage.getItem(prod.localKey)||'null');
-    if(p&&p.purchased)showPDFPurchased(id);
+  const uid = user?.uid || null;
+  const request = ++pdfPurchaseLoad;
+  if(verifiedPdfUid !== uid){
+    verifiedPdfUid = uid;
+    verifiedPdfIds.clear();
   }
-  // Firestore authoritative check (cross-device)
-  if(user){
-    try{
-      for(const id of Object.keys(PDF_PRODUCTS)){
-        const doc=await firebase.firestore()
-          .collection('pdf_purchases').doc(user.uid)
-          .collection('items').doc(id).get();
-        if(doc.exists){
-          localStorage.setItem(PDF_PRODUCTS[id].localKey,JSON.stringify({purchased:true}));
-          showPDFPurchased(id);
-          renderCatalog();
-        }
-      }
-    initBundles();
-    }catch(e){/* CF not deployed or offline — localStorage state stands */}
+  renderCatalog();
+  if(!uid)return;
+  try{
+    const purchases = await firebase.firestore().collection('pdf_purchases').doc(uid).collection('items').get();
+    if(request !== pdfPurchaseLoad || user?.uid !== uid)return;
+    for(const purchase of purchases.docs){
+      if(Object.hasOwn(PDF_PRODUCTS, purchase.id))verifiedPdfIds.add(purchase.id);
+    }
+    renderCatalog();
+  }catch(error){
+    console.warn('[initPDFStore] Could not load purchases:', error.message);
   }
 }
 
@@ -11135,48 +11061,79 @@ const _loadRzp=()=>new Promise((res,rej)=>{
 });
 
 async function buyPDFProduct(productId){
-  const prod=PDF_PRODUCTS[productId];
-  if(!prod){toast('Unknown product.','gold');return;}
+  if(!PDF_CHECKOUT_IDS.has(productId)){
+    toast('Checkout is temporarily unavailable for this guide.','gold');
+    return;
+  }
   if(!user){forceLogin();return;}
   if(isAdminUser()){toast('✅ Admin: PDF access is always free.','green');return;}
+  if(pdfCheckoutActive || isOwnedPDF(productId))return;
+  const buyer = user;
+  const prod = PDF_PRODUCTS[productId];
+  pdfCheckoutActive = true;
   try{
     toast('Preparing secure checkout...','gold');
+    const functions = firebase.functions();
+    const {data: order} = await functions.httpsCallable('createPDFOrder')({itemId: productId});
+    if(!order?.orderId || !order.keyId || order.amount !== prod.amount || order.currency !== 'INR'){
+      throw new Error('Checkout order does not match the product.');
+    }
     await _loadRzp();
-    let orderData={orderId:null,keyId:'rzp_live_SzivmCT3vTvTAK',amount:prod.amount,currency:'INR'};
-    try{
-      const r=await firebase.functions().httpsCallable('createPDFOrder')({itemId:productId});
-      orderData={...orderData,...r.data};
-    }catch(cfErr){console.warn('[buyPDFProduct] createPDFOrder unavailable:',cfErr.message);}
-    const rzp=new Razorpay({
-      key:orderData.keyId,
-      amount:orderData.amount,
-      currency:orderData.currency,
-      order_id:orderData.orderId||undefined,
-      name:'Royal Fitness Club',
-      description:prod.desc,
-      prefill:{name:user.name||'',email:user.email||'',contact:user.phone||''},
-      theme:{color:prod.theme},
-      handler:async function(resp){
-        window._trackEvent('purchase','pdf_product',productId,(prod.amount||0)/100);
-        localStorage.setItem(prod.localKey,JSON.stringify({purchased:true,date:new Date().toISOString(),pid:resp.razorpay_payment_id||''}));
-        showPDFPurchased(productId);
-        toast('📥 Payment successful! Your guide is ready.','gold');
-        if(resp.razorpay_order_id&&resp.razorpay_payment_id&&resp.razorpay_signature){
-          try{
-            await firebase.functions().httpsCallable('recordPDFPurchase')({
-              orderId:resp.razorpay_order_id,paymentId:resp.razorpay_payment_id,
-              signature:resp.razorpay_signature,itemId:productId
-            });
-          }catch(ve){console.warn('[buyPDFProduct] recordPDFPurchase:',ve.message);}
+    if(user?.uid !== buyer.uid)throw new Error('The signed-in account changed.');
+    let verifying = false;
+    const rzp = new window.Razorpay({
+      key: order.keyId,
+      amount: order.amount,
+      currency: order.currency,
+      order_id: order.orderId,
+      name: 'Royal Fitness Club',
+      description: prod.desc,
+      prefill: {name: buyer.name || '', email: buyer.email || '', contact: buyer.phone || ''},
+      theme: {color: prod.theme},
+      modal: {ondismiss: () => { if(!verifying)pdfCheckoutActive = false; }},
+      handler: async function(response){
+        if(verifying)return;
+        verifying = true;
+        try{
+          if(user?.uid !== buyer.uid || response.razorpay_order_id !== order.orderId ||
+             !response.razorpay_payment_id || !response.razorpay_signature){
+            throw new Error('Payment verification details are incomplete.');
+          }
+          const {data: purchase} = await functions.httpsCallable('recordPDFPurchase')({
+            orderId: order.orderId,
+            paymentId: response.razorpay_payment_id,
+            signature: response.razorpay_signature,
+            itemId: productId,
+          });
+          if(!purchase?.success)throw new Error('Payment verification was not confirmed.');
+          if(user?.uid !== buyer.uid)return;
+          if(verifiedPdfUid !== buyer.uid){
+            verifiedPdfUid = buyer.uid;
+            verifiedPdfIds.clear();
+          }
+          verifiedPdfIds.add(productId);
+          renderCatalog();
+          toast('Payment verified. Your guide is ready to download.','gold');
+          try{window._trackEvent?.('purchase','pdf_product',productId,order.amount / 100);}catch(_){}
+        }catch(error){
+          console.warn('[buyPDFProduct] Verification pending:', error.message);
+          toast('Payment confirmation is pending. Refresh your purchases or contact Royal Fitness Club with your payment reference.','gold');
+        }finally{
+          pdfCheckoutActive = false;
         }
-        if(window.AnalyticsService)window.AnalyticsService.trackEvent('pdf_purchased',{product:productId}).catch(()=>{});
-      }
+      },
     });
-    rzp.on('payment.failed',()=>toast('Payment failed — please try again.','gold'));
+    rzp.on('payment.failed', () => toast('Payment failed. You can retry in checkout.','gold'));
     rzp.open();
-  }catch(e){
-    console.error('[buyPDFProduct]',e);
-    toast('Could not open checkout — please try again.','gold');
+  }catch(error){
+    pdfCheckoutActive = false;
+    if(error.code === 'functions/already-exists'){
+      await initPDFStore();
+      toast('This guide is already in your purchases.','gold');
+      return;
+    }
+    console.warn('[buyPDFProduct] Could not open checkout:', error.message);
+    toast('Secure checkout is unavailable. Please try again later.','gold');
   }
 }
 
@@ -11203,60 +11160,6 @@ const BUNDLES = {
     includes: ['fitness_mindset','anabolic_full_guide','pdf_01','pdf_02','pdf_03','pdf_04','pdf_05','pdf_06','pdf_07','pdf_08','pdf_09','pdf_10','pdf_11','pdf_12','pdf_13','pdf_14','pdf_15','pdf_16','pdf_17','pdf_18','pdf_19','pdf_20'],
   },
 };
-
-function updateBundleUI(bundleId) {
-  const btn=document.getElementById('bndl-'+bundleId+'-btn');
-  const owned=document.getElementById('bndl-'+bundleId+'-owned');
-  if(btn)btn.style.display='none';
-  if(owned)owned.style.display='block';
-}
-
-function initBundles() {
-  for(const [id,b] of Object.entries(BUNDLES)){
-    if(b.includes.every(pid=>isOwnedPDF(pid)))updateBundleUI(id);
-  }
-}
-
-async function buyBundle(bundleId) {
-  if(!user){forceLogin();return;}
-  if(isAdminUser()){toast('✅ Admin: All bundles are freely accessible.','green');return;}
-  const bundle=BUNDLES[bundleId];
-  if(!bundle)return;
-  try{
-    await _loadRzp();
-    const options={
-      key:'rzp_live_SzivmCT3vTvTAK',
-      amount:bundle.amount,
-      currency:'INR',
-      name:'Royal Fitness Club',
-      description:bundle.name,
-      prefill:{name:user.name,email:user.email},
-      theme:{color:'#7c3aed'},
-      handler:async function(response){
-        window._trackEvent('purchase','bundle',bundleId,(bundle.amount||0)/100);
-        for(const pid of bundle.includes){
-          const prod=PDF_PRODUCTS[pid];
-          if(prod)localStorage.setItem(prod.localKey,JSON.stringify({purchased:true,bundleId,paymentId:response.razorpay_payment_id}));
-          showPDFPurchased(pid);
-        }
-        updateBundleUI(bundleId);
-        renderCatalog();
-        toast('🎉 Bundle unlocked! All guides ready to download.','fire');
-        if(user){
-          try{
-            const base=firebase.firestore().collection('pdf_purchases').doc(user.uid).collection('items');
-            for(const pid of bundle.includes){
-              await base.doc(pid).set({purchased:true,bundleId,paymentId:response.razorpay_payment_id,date:firebase.firestore.FieldValue.serverTimestamp()});
-            }
-          }catch(e){}
-        }
-      }
-    };
-    const rzp=new window.Razorpay(options);
-    rzp.on('payment.failed',()=>toast('Payment failed — please try again.','gold'));
-    rzp.open();
-  }catch(e){toast('Payment service loading… try again.','gold');}
-}
 
 // Mobile sticky bar — shows when inside the store section
 window.addEventListener('scroll',function(){
@@ -16147,7 +16050,7 @@ function switchScreen(name, navEl) {
   // kept ticking (and touching DOM nodes that no longer matter) indefinitely
   // in the background until the user manually returned to pause/reset it.
   if (name !== 'meditation' && typeof _medTimer !== 'undefined' && _medTimer.running) { clearInterval(_medTimer.interval); _medTimer.running = false; }
-  if (name === 'pdfshop') { renderPDFShop(); initBundles(); }
+  if (name === 'pdfshop' || name === 'store') initPDFStore();
   if (name === 'dashboard') populateDashboard();
   if (name === 'referrals') {
     renderWallet();
@@ -20773,35 +20676,6 @@ body.admin-logged-in #admin-theme-btn{display:flex;}
     setTimeout(closeExitModal, 3000);
   };
 
-  /* ── Urgency: store flash bar auto-inject ── */
-  window._injectStoreUrgency = function(){
-    if(document.getElementById('store-urgency-bar')) return;
-    var bar = document.createElement('div');
-    bar.id = 'store-urgency-bar';
-    bar.style.cssText = 'background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;text-align:center;padding:10px 16px;font-family:"Barlow Condensed",sans-serif;font-size:13px;font-weight:700;letter-spacing:1px;position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;';
-    bar.innerHTML = '<span>⚡ FLASH SALE</span><span>—</span><span>Complete Library: <del style="opacity:.6;">₹7,283</del> <strong style="font-size:16px;">₹1,999</strong></span><span style="background:rgba(255,255,255,.2);border-radius:4px;padding:2px 10px;">73% OFF · TODAY ONLY</span><button onclick="buyBundle(\'library\')" style="background:#fff;color:#7c3aed;border:none;border-radius:6px;padding:5px 14px;font-family:\'Barlow Condensed\',sans-serif;font-size:12px;font-weight:700;letter-spacing:1px;cursor:pointer;">GET IT NOW →</button>';
-    var storeEl = document.getElementById('store');
-    if(storeEl) storeEl.insertBefore(bar, storeEl.firstChild);
-  };
-
-  /* Hook into switchScreen to show urgency bar on store */
-  var _origSwitchScreen = window.switchScreen;
-  if(typeof _origSwitchScreen === 'function'){
-    window.switchScreen = function(name, navEl){
-      _origSwitchScreen.call(this, name, navEl);
-      if(name === 'store') setTimeout(_injectStoreUrgency, 50);
-    };
-  } else {
-    document.addEventListener('DOMContentLoaded', function(){
-      var _orig = window.switchScreen;
-      if(typeof _orig === 'function'){
-        window.switchScreen = function(name, navEl){
-          _orig.call(this, name, navEl);
-          if(name === 'store') setTimeout(_injectStoreUrgency, 50);
-        };
-      }
-    });
-  }
 })();
 </script>
 
